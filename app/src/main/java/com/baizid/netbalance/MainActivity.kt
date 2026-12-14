@@ -35,12 +35,15 @@ import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.SimCard
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -221,20 +224,77 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = {
-                    bangla = !bangla
-                    Settings.setBangla(context, bangla)
-                }) {
-                    Text(if (bangla) "EN" else "বাংলা", fontWeight = FontWeight.Bold)
+            var menuOpen by remember { mutableStateOf(false) }
+            var showAbout by remember { mutableStateOf(false) }
+            Box {
+                IconButton(onClick = { menuOpen = true }) {
+                    Icon(Icons.Filled.MoreVert, contentDescription = "Menu")
                 }
-                IconButton(onClick = onToggleTheme) {
-                    Icon(
-                        imageVector = if (darkTheme) Icons.Filled.LightMode
-                        else Icons.Filled.DarkMode,
-                        contentDescription = "Toggle theme"
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    DropdownMenuItem(
+                        text = { Text(if (bangla) "English" else "বাংলা") },
+                        onClick = {
+                            bangla = !bangla
+                            Settings.setBangla(context, bangla)
+                            menuOpen = false
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                if (darkTheme) {
+                                    if (bangla) "লাইট মোড" else "Light Mode"
+                                } else {
+                                    if (bangla) "ডার্ক মোড" else "Dark Mode"
+                                }
+                            )
+                        },
+                        onClick = {
+                            onToggleTheme()
+                            menuOpen = false
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(t.setBalance) },
+                        onClick = {
+                            showBalanceDialog = true
+                            menuOpen = false
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(t.offers) },
+                        onClick = {
+                            dial(operator.ussdOfferCode)
+                            menuOpen = false
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(if (bangla) "অ্যাপ সম্পর্কে" else "About") },
+                        onClick = {
+                            showAbout = true
+                            menuOpen = false
+                        }
                     )
                 }
+            }
+            if (showAbout) {
+                AlertDialog(
+                    onDismissRequest = { showAbout = false },
+                    title = { Text("NetBalance") },
+                    text = {
+                        Text(
+                            if (bangla)
+                                "বাংলাদেশের সব অপারেটরের জন্য মোবাইল ডেটা মনিটর। " +
+                                    "অবশিষ্ট MB, সেশন খরচ আর লাইভ স্পিড নোটিফিকেশনে দেখায়।"
+                            else
+                                "Mobile data monitor for all Bangladesh operators. " +
+                                    "Shows remaining MB, session usage and live speed."
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(onClick = { showAbout = false }) { Text("OK") }
+                    }
+                )
             }
         }
 
