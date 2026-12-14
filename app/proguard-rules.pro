@@ -1,0 +1,1 @@
+# NetBalance ProGuard rules
