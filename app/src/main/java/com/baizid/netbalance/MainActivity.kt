@@ -39,6 +39,14 @@ import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.LocalOffer
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.AutoMode
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.HelpOutline
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.SimCard
 import androidx.compose.material3.AlertDialog
@@ -120,7 +128,7 @@ class Texts(private val bn: Boolean) {
     val thisMonth get() = if (bn) "এই মাস" else "This Month"
     val wifiToday get() = if (bn) "আজ Wi-Fi" else "Wi-Fi Today"
     val last7Days get() = if (bn) "শেষ ৭ দিন (মোবাইল ডেটা)" else "Last 7 days (mobile data)"
-    val topApps get() = if (bn) "কোন অ্যাপ কত MB খেলো (আজ)" else "Top apps today"
+    val topApps get() = if (bn) "সব অ্যাপের হিসাব (আজ)" else "All apps usage (today)"
     val grantUsage get() = if (bn) "হিসাব দেখতে Usage Access অনুমতি দাও" else "Grant Usage Access to see history"
     val grant get() = if (bn) "অনুমতি দাও" else "Grant"
     val startMonitor get() = if (bn) "নোটিফিকেশন মনিটর চালু করো" else "Start Notification Monitor"
@@ -144,12 +152,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (ContextCompat.checkSelfPermission(
-                this, Manifest.permission.RECEIVE_SMS
-            ) != PackageManager.PERMISSION_GRANTED
-        ) {
-            notificationPermission.launch(Manifest.permission.RECEIVE_SMS)
-        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(
                 this, Manifest.permission.POST_NOTIFICATIONS
@@ -270,8 +272,11 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
             Column {
                 Text(
                     buildAnnotatedString {
-                        withStyle(SpanStyle(color = Color(0xFF0B7A55))) { append("LET") }
-                        withStyle(SpanStyle(color = Color(0xFFF5A800))) { append("LO") }
+                        withStyle(
+                            SpanStyle(
+                                color = if (darkTheme) Color.White else Color.Black
+                            )
+                        ) { append("NETLO") }
                     },
                     fontSize = 32.sp,
                     fontWeight = FontWeight.Black,
@@ -286,12 +291,23 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
             }
             var menuOpen by remember { mutableStateOf(false) }
             var showAbout by remember { mutableStateOf(false) }
+            var showHelp by remember { mutableStateOf(false) }
             Box {
                 IconButton(onClick = { menuOpen = true }) {
                     Icon(Icons.Filled.MoreVert, contentDescription = "Menu")
                 }
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                DropdownMenu(
+                    expanded = menuOpen,
+                    onDismissRequest = { menuOpen = false },
+                    shape = RoundedCornerShape(20.dp),
+                    modifier = Modifier
+                        .background(MaterialTheme.colorScheme.surface)
+                        .padding(vertical = 8.dp)
+                ) {
                     DropdownMenuItem(
+                        leadingIcon = {
+                            Icon(Icons.Filled.Language, contentDescription = null)
+                        },
                         text = { Text(if (bangla) "English" else "বাংলা") },
                         onClick = {
                             bangla = !bangla
@@ -300,6 +316,13 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
                         }
                     )
                     DropdownMenuItem(
+                        leadingIcon = {
+                            Icon(
+                                if (darkTheme) Icons.Filled.LightMode
+                                else Icons.Filled.DarkMode,
+                                contentDescription = null
+                            )
+                        },
                         text = {
                             Text(
                                 if (darkTheme) {
@@ -315,6 +338,12 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
                         }
                     )
                     DropdownMenuItem(
+                        leadingIcon = {
+                            Icon(
+                                Icons.Filled.AccountBalanceWallet,
+                                contentDescription = null
+                            )
+                        },
                         text = { Text(t.setBalance) },
                         onClick = {
                             showBalanceDialog = true
@@ -322,6 +351,9 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
                         }
                     )
                     DropdownMenuItem(
+                        leadingIcon = {
+                            Icon(Icons.Filled.LocalOffer, contentDescription = null)
+                        },
                         text = { Text(t.offers) },
                         onClick = {
                             dial(operator.ussdOfferCode)
@@ -330,15 +362,33 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
                     )
                     var autoStart by remember { mutableStateOf(Settings.autoStart(context)) }
                     DropdownMenuItem(
+                        leadingIcon = {
+                            Icon(Icons.Filled.Notifications, contentDescription = null)
+                        },
                         text = {
-                            Text(
-                                (if (bangla) "অটো মনিটর: " else "Auto monitor: ") +
-                                    if (autoStart) {
-                                        if (bangla) "চালু" else "On"
-                                    } else {
-                                        if (bangla) "বন্ধ" else "Off"
-                                    }
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(12.dp)
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(
+                                            if (autoStart) Color(0xFF2E7D32)
+                                            else Color(0xFFC62828)
+                                        )
+                                )
+                                Spacer(Modifier.size(10.dp))
+                                Text(
+                                    (if (bangla) "অটো মনিটর: " else "Auto monitor: ") +
+                                        if (autoStart) {
+                                            if (bangla) "চালু" else "On"
+                                        } else {
+                                            if (bangla) "বন্ধ" else "Off"
+                                        },
+                                    color = if (autoStart) Color(0xFF2E7D32)
+                                    else Color(0xFFC62828),
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         },
                         onClick = {
                             autoStart = !autoStart
@@ -351,6 +401,9 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
                         }
                     )
                     DropdownMenuItem(
+                        leadingIcon = {
+                            Icon(Icons.Filled.Timer, contentDescription = null)
+                        },
                         text = { Text(if (bangla) "দৈনিক লিমিট" else "Daily Limit") },
                         onClick = {
                             showLimitDialog = true
@@ -358,23 +411,42 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
                         }
                     )
                     DropdownMenuItem(
+                        leadingIcon = {
+                            Icon(Icons.Filled.AutoMode, contentDescription = null)
+                        },
                         text = {
                             Text(
-                                if (bangla) "SMS থেকে অটো ব্যালেন্স"
-                                else "Auto Balance from SMS"
+                                if (bangla) "অটো ব্যালেন্স"
+                                else "Auto Balance"
                             )
                         },
                         onClick = {
-                            val mb = scanSmsForBalance(context)
-                            if (mb != null) {
-                                Prefs.saveBalanceMb(context, mb)
-                                remainingMb = Prefs.remainingMb(context)
-                                enteredMb = Prefs.enteredBalanceMb(context)
-                            }
+                            context.startActivity(
+                                Intent(
+                                    "android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"
+                                )
+                            )
                             menuOpen = false
                         }
                     )
                     DropdownMenuItem(
+                        leadingIcon = {
+                            Icon(Icons.Filled.HelpOutline, contentDescription = null)
+                        },
+                        text = {
+                            Text(
+                                if (bangla) "ব্যবহারের নিয়ম" else "How to Use"
+                            )
+                        },
+                        onClick = {
+                            showHelp = true
+                            menuOpen = false
+                        }
+                    )
+                    DropdownMenuItem(
+                        leadingIcon = {
+                            Icon(Icons.Filled.Info, contentDescription = null)
+                        },
                         text = { Text(if (bangla) "অ্যাপ সম্পর্কে" else "About") },
                         onClick = {
                             showAbout = true
@@ -386,7 +458,7 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
             if (showAbout) {
                 AlertDialog(
                     onDismissRequest = { showAbout = false },
-                    title = { Text("LETLO") },
+                    title = { Text("NETLO") },
                     text = {
                         Text(
                             if (bangla)
@@ -404,7 +476,43 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
             }
         }
 
+        if (showHelp) {
+            AlertDialog(
+                onDismissRequest = { showHelp = false },
+                title = {
+                    Text(if (bangla) "ব্যবহারের নিয়ম" else "How to Use")
+                },
+                text = {
+                    Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                        Text(
+                            if (bangla)
+                                "১. প্রথমে \u201Cশুরু করো\u201D বাটনে ট্যাপ করে সব ঠিক করে নাও।\n\n" +
+                                "২. তোমার অপারেটর সিলেক্ট করো। যেটা সিলেক্ট, তার উপরে \u2713 থাকবে।\n\n" +
+                                "৩. \u201Cচেক\u201D বাটনে ব্যালেন্স দেখো, তারপর \u201Cব্যালেন্স বসাও\u201D-তে GB/MB বসাও। অটো ব্যালেন্স চালু থাকলে নিজে নিজেই বসবে।\n\n" +
+                                "৪. 3 ডট মেনু থেকে \u201Cঅটো মনিটর\u201D চালু রাখো। ডাটা অন করলে নোটিফিকেশন আসবে, অফ করলে চলে যাবে।\n\n" +
+                                "৫. \u201Cহিসাব\u201D পেজে সব অ্যাপের ডেটা খরচ, গ্রাফ আর প্যাকের হিসাব পাবে।\n\n" +
+                                "৬. \u201Cস্পিড\u201D পেজে লাইভ স্পিড, স্পিড টেস্ট আর গ্রাফ পাবে।\n\n" +
+                                "৭. নতুন প্যাক কিনলে আবার ব্যালেন্স বসিয়ে দিও, দামসহ লিখলে হিসাব থাকবে।"
+                            else
+                                "1. Tap Get Started first and finish the setup.\n\n" +
+                                "2. Select your operator. The selected one has a tick mark.\n\n" +
+                                "3. Check balance with the Check button, then set GB/MB. With Auto Balance on, it sets itself.\n\n" +
+                                "4. Keep Auto Monitor on from the 3-dot menu. Notification comes with data on, goes with data off.\n\n" +
+                                "5. History page has all apps usage, graph and pack records.\n\n" +
+                                "6. Speed page has live speed, speed test and graph.\n\n" +
+                                "7. After buying a new pack, set the balance again with price to keep records."
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { showHelp = false }) { Text("OK") }
+                }
+            )
+        }
+
         if (tab == 0) {
+        PermissionSetupCard(t = t)
+
         OperatorSelector(t = t, selected = operator, onSelect = {
             operator = it
             Prefs.saveOperator(context, it)
@@ -445,6 +553,16 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
                 modifier = Modifier.weight(1f)
             )
         }
+
+        UsageCard(
+            title = t.wifiToday,
+            value = formatBytes(
+                remember(usageAccess) {
+                    if (usageAccess) Stats.todayWifi(context) else 0L
+                }
+            ),
+            modifier = Modifier.fillMaxWidth()
+        )
 
         }
 
@@ -716,41 +834,87 @@ fun OperatorSelector(t: Texts, selected: Operator, onSelect: (Operator) -> Unit)
                 Text(t.operatorSim, fontWeight = FontWeight.SemiBold)
             }
             Spacer(Modifier.height(12.dp))
-            Operator.entries.forEach { op ->
+            val ops = Operator.entries
+            for (rowStart in ops.indices step 2) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable { onSelect(op) }
-                        .background(
-                            if (op == selected) op.brandColor.copy(alpha = 0.15f)
-                            else Color.Transparent
-                        )
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(Color.White)
-                            .padding(4.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Image(
-                            bitmap = remember(op) { LogoData.logoFor(op) },
-                            contentDescription = op.displayName,
-                            modifier = Modifier.fillMaxSize()
-                        )
+                    for (i in rowStart until minOf(rowStart + 2, ops.size)) {
+                        val op = ops[i]
+                        val selectedOp = op == selected
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(
+                                    if (selectedOp) op.brandColor.copy(alpha = 0.18f)
+                                    else MaterialTheme.colorScheme.surface
+                                )
+                                .clickable { onSelect(op) }
+                                .padding(vertical = 12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Box(contentAlignment = Alignment.TopEnd) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(52.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(Color.White)
+                                        .padding(5.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Image(
+                                        bitmap = remember(op) { LogoData.logoFor(op) },
+                                        contentDescription = op.displayName,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                }
+                                if (selectedOp) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(22.dp)
+                                            .clip(RoundedCornerShape(11.dp))
+                                            .background(Color(0xFF2E7D32)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            "\u2713",
+                                            color = Color.White,
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                op.displayName,
+                                fontWeight = if (selectedOp) FontWeight.Bold
+                                else FontWeight.Normal,
+                                fontSize = 15.sp
+                            )
+                            Text(
+                                op.ussdBalanceCode,
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            if (selectedOp) {
+                                Spacer(Modifier.height(4.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .size(width = 36.dp, height = 4.dp)
+                                        .clip(RoundedCornerShape(2.dp))
+                                        .background(op.brandColor)
+                                )
+                            }
+                        }
                     }
-                    Spacer(Modifier.size(12.dp))
-                    Text(op.displayName, modifier = Modifier.weight(1f))
-                    Text(
-                        op.ussdBalanceCode,
-                        fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    if (rowStart + 1 >= ops.size) {
+                        Spacer(Modifier.weight(1f))
+                    }
                 }
+                Spacer(Modifier.height(10.dp))
             }
         }
     }
@@ -932,7 +1096,7 @@ fun UsageHistoryCard(t: Texts, usageAccess: Boolean, onGrant: () -> Unit) {
                 val month = remember { Stats.monthMobile(context) }
                 val wifi = remember { Stats.todayWifi(context) }
                 val days = remember { Stats.last7DaysMobile(context) }
-                val topApps = remember { Stats.topAppsToday(context) }
+                val topApps = remember { Stats.topAppsToday(context, 100) }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1071,7 +1235,7 @@ fun SplashScreen() {
             Text(
                 buildAnnotatedString {
                     withStyle(SpanStyle(color = Color.White.copy(alpha = nameAlpha))) {
-                        append("LET")
+                        append("NET")
                     }
                     withStyle(SpanStyle(color = Color(0xFFFFD21F).copy(alpha = nameAlpha))) {
                         append("LO")
@@ -1266,24 +1430,88 @@ fun SpeedGraphCard(t: Texts, history: List<Long>) {
 }
 
 
-    /** Scans recent SMS inbox messages for an operator balance amount. */
-fun scanSmsForBalance(context: android.content.Context): Double? {
-    return try {
-        val cursor = context.contentResolver.query(
-            android.net.Uri.parse("content://sms/inbox"),
-            arrayOf("body"),
-            null, null, "date DESC LIMIT 50"
-        )
-        var result: Double? = null
-        cursor?.use {
-            val bodyIndex = it.getColumnIndex("body")
-            while (it.moveToNext() && result == null) {
-                val body = it.getString(bodyIndex) ?: continue
-                result = BalanceParser.parseMb(body)
-            }
+
+@Composable
+fun PermissionSetupCard(t: Texts) {
+    val context = LocalContext.current
+    var refresh by remember { mutableStateOf(0) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(2000)
+            refresh++
         }
-        result
+    }
+    val bangla = t.home == "হোম"
+    val notifOk = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        ContextCompat.checkSelfPermission(
+            context, Manifest.permission.POST_NOTIFICATIONS
+        ) == PackageManager.PERMISSION_GRANTED
+    } else true
+    val usageOk = Stats.hasUsageAccess(context)
+    val overlayOk = AndroidSettings.canDrawOverlays(context)
+    val listenerOk = try {
+        val enabled = AndroidSettings.Secure.getString(
+            context.contentResolver, "enabled_notification_listeners"
+        ) ?: ""
+        enabled.contains(context.packageName)
     } catch (e: Exception) {
-        null
+        false
+    }
+    val batteryOk = try {
+        val pm = context.getSystemService(android.content.Context.POWER_SERVICE)
+            as android.os.PowerManager
+        pm.isIgnoringBatteryOptimizations(context.packageName)
+    } catch (e: Exception) {
+        true
+    }
+    if (notifOk && usageOk && overlayOk && listenerOk && batteryOk) return
+    Button(
+        onClick = {
+            when {
+                !notifOk -> {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        (context as? android.app.Activity)?.requestPermissions(
+                            arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1
+                        )
+                    }
+                }
+                !usageOk -> context.startActivity(
+                    Intent(AndroidSettings.ACTION_USAGE_ACCESS_SETTINGS)
+                )
+                !listenerOk -> context.startActivity(
+                    Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")
+                )
+                !overlayOk -> context.startActivity(
+                    Intent(
+                        AndroidSettings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:" + context.packageName)
+                    )
+                )
+                !batteryOk -> try {
+                    context.startActivity(
+                        Intent(
+                            AndroidSettings
+                                .ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                            Uri.parse("package:" + context.packageName)
+                        )
+                    )
+                } catch (e: Exception) {
+                    context.startActivity(
+                        Intent(
+                            AndroidSettings
+                                .ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS
+                        )
+                    )
+                }
+            }
+        },
+        modifier = Modifier.fillMaxWidth().height(54.dp),
+        shape = RoundedCornerShape(14.dp)
+    ) {
+        Text(
+            if (bangla) "শুরু করো" else "Get Started",
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold
+        )
     }
 }
