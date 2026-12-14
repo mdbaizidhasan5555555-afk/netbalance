@@ -38,6 +38,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -247,6 +248,8 @@ fun BalanceDialog(
     onSave: (Double) -> Unit
 ) {
     var text by remember { mutableStateOf("") }
+    var unitGb by remember { mutableStateOf(true) }
+    val value = text.toDoubleOrNull()
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Set Remaining Data") },
@@ -254,22 +257,46 @@ fun BalanceDialog(
             Column {
                 Text(
                     "Dial ${operator.ussdBalanceCode} to check your " +
-                        "${operator.displayName} balance, then enter the MB here."
+                        "${operator.displayName} balance, then enter it here."
                 )
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    FilterChip(
+                        selected = unitGb,
+                        onClick = { unitGb = true },
+                        label = { Text("GB") }
+                    )
+                    FilterChip(
+                        selected = !unitGb,
+                        onClick = { unitGb = false },
+                        label = { Text("MB") }
+                    )
+                }
                 Spacer(Modifier.height(12.dp))
                 OutlinedTextField(
                     value = text,
                     onValueChange = { text = it },
-                    label = { Text("Remaining MB") },
+                    label = { Text(if (unitGb) "Remaining GB" else "Remaining MB") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true
                 )
+                if (value != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        if (unitGb) "= ${formatMb(value * 1024)}"
+                        else "= ${formatMb(value)}",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         },
         confirmButton = {
             TextButton(
-                onClick = { text.toDoubleOrNull()?.let(onSave) },
-                enabled = text.toDoubleOrNull() != null
+                onClick = {
+                    value?.let { onSave(if (unitGb) it * 1024 else it) }
+                },
+                enabled = value != null
             ) { Text("Save") }
         },
         dismissButton = {
