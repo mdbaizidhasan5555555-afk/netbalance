@@ -244,10 +244,26 @@ class MonitorService : Service() {
             PendingIntent.FLAG_IMMUTABLE
         )
 
-        return NotificationCompat.Builder(this, CHANNEL_ID)
+        val entered = Prefs.enteredBalanceMb(this)
+        val progressPercent = if (entered != null && entered > 0 && remaining != null) {
+            ((remaining / entered) * 100).toInt().coerceIn(0, 100)
+        } else null
+        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(IconCompat.createWithBitmap(speedIcon(downSpeed)))
             .setContentTitle(title)
             .setContentText(text)
+            .setSubText("NETLO")
+            .setStyle(
+                NotificationCompat.BigTextStyle()
+                    .setBigContentTitle(title)
+                    .bigText(text)
+            )
+            .setColor(0xFF0B3D2E.toInt())
+            .setColorized(false)
+        if (progressPercent != null) {
+            builder.setProgress(100, progressPercent, false)
+        }
+        return builder
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(openIntent)
@@ -299,14 +315,12 @@ class MonitorService : Service() {
             ).apply {
                 description = "Limit and low data alerts with sound"
                 val sound = android.media.RingtoneManager.getDefaultUri(
-                    android.media.RingtoneManager.TYPE_ALARM
-                ) ?: android.media.RingtoneManager.getDefaultUri(
                     android.media.RingtoneManager.TYPE_NOTIFICATION
                 )
                 setSound(
                     sound,
                     android.media.AudioAttributes.Builder()
-                        .setUsage(android.media.AudioAttributes.USAGE_ALARM)
+                        .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION)
                         .setContentType(
                             android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION
                         )
@@ -331,7 +345,7 @@ class MonitorService : Service() {
 
     companion object {
         private const val CHANNEL_ID = "data_monitor"
-        const val ALERT_CHANNEL_ID = "netlo_alerts"
+        const val ALERT_CHANNEL_ID = "netlo_alerts_v2"
         private const val NOTIFICATION_ID = 1001
         const val ACTION_PAUSE = "com.baizid.netbalance.PAUSE"
         const val ACTION_RESUME = "com.baizid.netbalance.RESUME"
