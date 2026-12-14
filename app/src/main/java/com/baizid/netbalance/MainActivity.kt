@@ -247,9 +247,12 @@ fun BalanceDialog(
     onDismiss: () -> Unit,
     onSave: (Double) -> Unit
 ) {
-    var text by remember { mutableStateOf("") }
-    var unitGb by remember { mutableStateOf(true) }
-    val value = text.toDoubleOrNull()
+    var gbText by remember { mutableStateOf("") }
+    var mbText by remember { mutableStateOf("") }
+    val gb = gbText.toDoubleOrNull() ?: 0.0
+    val mb = mbText.toDoubleOrNull() ?: 0.0
+    val totalMb = gb * 1024 + mb
+    val valid = (gbText.isNotBlank() || mbText.isNotBlank()) && totalMb > 0
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Set Remaining Data") },
@@ -261,42 +264,35 @@ fun BalanceDialog(
                 )
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    FilterChip(
-                        selected = unitGb,
-                        onClick = { unitGb = true },
-                        label = { Text("GB") }
+                    OutlinedTextField(
+                        value = gbText,
+                        onValueChange = { gbText = it },
+                        label = { Text("GB") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
                     )
-                    FilterChip(
-                        selected = !unitGb,
-                        onClick = { unitGb = false },
-                        label = { Text("MB") }
+                    OutlinedTextField(
+                        value = mbText,
+                        onValueChange = { mbText = it },
+                        label = { Text("MB") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
                     )
                 }
-                Spacer(Modifier.height(12.dp))
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { text = it },
-                    label = { Text(if (unitGb) "Remaining GB" else "Remaining MB") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Example: 2 GB 350 MB. Total: ${formatMb(totalMb)}",
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                if (value != null) {
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        if (unitGb) "= ${formatMb(value * 1024)}"
-                        else "= ${formatMb(value)}",
-                        fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
             }
         },
         confirmButton = {
             TextButton(
-                onClick = {
-                    value?.let { onSave(if (unitGb) it * 1024 else it) }
-                },
-                enabled = value != null
+                onClick = { onSave(totalMb) },
+                enabled = valid
             ) { Text("Save") }
         },
         dismissButton = {
