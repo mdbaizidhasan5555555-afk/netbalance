@@ -120,6 +120,18 @@ object Stats {
                     (existing?.bytes ?: 0) + bytes
                 )
             }
+            // Include every installed app, even with 0 usage today.
+            try {
+                val installed = pm.getInstalledApplications(0)
+                for (info in installed) {
+                    val label = pm.getApplicationLabel(info).toString()
+                    if (!merged.containsKey(label)) {
+                        merged[label] = AppUsage(label, info.packageName, 0L)
+                    }
+                }
+            } catch (e: Exception) {
+                // keep usage-only list
+            }
             merged.values.sortedByDescending { it.bytes }.take(limit)
         } catch (e: Exception) {
             emptyList()
