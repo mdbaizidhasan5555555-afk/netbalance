@@ -95,6 +95,13 @@ object Settings {
     private fun prefs(context: Context) =
         context.getSharedPreferences("data_monitor", Context.MODE_PRIVATE)
 
+    fun autoStart(context: Context): Boolean =
+        prefs(context).getBoolean("auto_start", true)
+
+    fun setAutoStart(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean("auto_start", enabled).apply()
+    }
+
     fun isBangla(context: Context): Boolean =
         prefs(context).getBoolean("bangla", true)
 
