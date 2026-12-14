@@ -171,7 +171,7 @@ class MainActivity : ComponentActivity() {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     var showSplash by remember { mutableStateOf(true) }
                     LaunchedEffect(Unit) {
-                        delay(3000)
+                        delay(1500)
                         showSplash = false
                     }
                     if (showSplash) {
@@ -1442,7 +1442,7 @@ fun UsageHistoryCard(t: Texts, usageAccess: Boolean, onGrant: () -> Unit) {
                 val month = remember { Stats.monthMobile(context) }
                 val wifi = remember { Stats.todayWifi(context) }
                 val days = remember { Stats.last7DaysMobile(context) }
-                val topApps = remember { Stats.topAppsToday(context, 500) }
+                val topApps = remember { Stats.topAppsToday(context, 120) }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1469,7 +1469,8 @@ fun UsageHistoryCard(t: Texts, usageAccess: Boolean, onGrant: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(8.dp))
-                    topApps.forEach { app ->
+                    var showCount by remember { mutableStateOf(30) }
+                    topApps.take(showCount).forEach { app ->
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -1499,6 +1500,14 @@ fun UsageHistoryCard(t: Texts, usageAccess: Boolean, onGrant: () -> Unit) {
                             }
                             Text(app.label, fontSize = 14.sp, modifier = Modifier.weight(1f))
                             Text(formatBytes(app.bytes), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                    if (showCount < topApps.size) {
+                        TextButton(onClick = { showCount += 30 }) {
+                            Text(
+                                if (t.home == "হোম") "আরো দেখাও"
+                                else "Show more"
+                            )
                         }
                     }
                 }
@@ -1892,7 +1901,7 @@ fun CleanerCard(t: Texts, bangla: Boolean) {
                     info.packageName,
                     size
                 )
-            }.sortedByDescending { it.third }.take(50)
+            }.sortedByDescending { it.third }.take(30)
         } catch (e: Exception) {
             emptyList()
         }
