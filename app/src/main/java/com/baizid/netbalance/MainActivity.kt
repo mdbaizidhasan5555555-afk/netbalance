@@ -255,7 +255,7 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column {
-                Text("NetBalance", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text("LETLO", fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 Text(
                     t.dashboard,
                     fontSize = 13.sp,
@@ -340,7 +340,7 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
             if (showAbout) {
                 AlertDialog(
                     onDismissRequest = { showAbout = false },
-                    title = { Text("NetBalance") },
+                    title = { Text("LETLO") },
                     text = {
                         Text(
                             if (bangla)
@@ -956,7 +956,7 @@ fun SplashScreen() {
                 label = "nameAlpha"
             )
             Text(
-                "NetBalance",
+                "LETLO",
                 color = Color.White.copy(alpha = nameAlpha),
                 fontSize = 34.sp,
                 fontWeight = FontWeight.Bold
