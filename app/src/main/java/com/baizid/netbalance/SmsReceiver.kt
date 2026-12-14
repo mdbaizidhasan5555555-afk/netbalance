@@ -16,6 +16,8 @@ class SmsReceiver : BroadcastReceiver() {
         val messages = Telephony.Sms.Intents.getMessagesFromIntent(intent) ?: return
         for (message in messages) {
             val body = message.messageBody ?: continue
+            val sender = message.originatingAddress ?: ""
+            if (!BalanceParser.isOperatorSender(sender)) continue
             val mb = BalanceParser.parseMb(body)
             if (mb != null && mb > 0) {
                 Prefs.saveBalanceMb(context, mb)
@@ -26,6 +28,20 @@ class SmsReceiver : BroadcastReceiver() {
 }
 
 object BalanceParser {
+
+    /** Only trust SMS from operator senders (names or short codes). */
+    fun isOperatorSender(sender: String): Boolean {
+        val s = sender.lowercase()
+        val names = listOf(
+            "airtel", "robi", "grameenphone", "banglalink", "teletalk",
+            "gp", "bl", "cirkle"
+        )
+        if (names.any { s.contains(it) }) return true
+        // Short codes like 121, 123, 8444, 5000
+        val digits = sender.filter { it.isDigit() }
+        return digits.length in 3..6 && sender.all { it.isDigit() || it == '+' }
+    }
+
     private val pattern = Regex(
         """(\d+(?:\.\d+)?)\s*(GB|MB)""",
         RegexOption.IGNORE_CASE
@@ -42,11 +58,24 @@ object BalanceParser {
         if (keywords.none { lower.contains(it) }) return null
         val matches = pattern.findAll(text).toList()
         if (matches.isEmpty()) return null
-        // Prefer GB values; otherwise the largest MB value.
-        val gb = matches.firstOrNull { it.groupValues[2].equals("GB", true) }
-        if (gb != null) {
-            return (gb.groupValues[1].toDoubleOrNull() ?: return null) * 1024
+        // Convert all amounts to MB and keep only sane values (1 MB - 500 GB).
+        val amounts = matches.mapNotNull { m ->
+            val value = m.groupValues[1].toDoubleOrNull() ?: return@mapNotNull null
+            val mb = if (m.groupValues[2].equals("GB", true)) value * 1024 else value
+            if (mb in 1.0..512000.0) mb to m.range.first else null
         }
-        return matches.mapNotNull { it.groupValues[1].toDoubleOrNull() }.maxOrNull()
+        if (amounts.isEmpty()) return null
+        // Prefer the amount closest after a balance keyword.
+        val keywordPositions = keywords.mapNotNull { kw ->
+            val idx = lower.indexOf(kw)
+            if (idx >= 0) idx else null
+        }
+        if (keywordPositions.isNotEmpty()) {
+            val best = amounts.minByOrNull { (_, pos) ->
+                keywordPositions.minOf { kw -> kotlin.math.abs(pos - kw) }
+            }
+            if (best != null) return best.first
+        }
+        return amounts.maxOf { it.first }
     }
 }
