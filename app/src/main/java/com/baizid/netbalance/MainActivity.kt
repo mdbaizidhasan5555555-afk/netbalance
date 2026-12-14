@@ -52,6 +52,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.HelpOutline
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.SimCard
+import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -64,6 +65,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -343,24 +345,54 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
 
     Scaffold(
         bottomBar = {
-            NavigationBar {
+            NavigationBar(
+                containerColor = Color(0xFF0B3D2E),
+                contentColor = Color.White
+            ) {
+                val navColors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = Color(0xFFFFC107),
+                    selectedTextColor = Color(0xFFFFC107),
+                    unselectedIconColor = Color.White.copy(alpha = 0.75f),
+                    unselectedTextColor = Color.White.copy(alpha = 0.75f),
+                    indicatorColor = Color.White.copy(alpha = 0.15f)
+                )
                 NavigationBarItem(
                     selected = tab == 0,
                     onClick = { tab = 0 },
                     icon = { Icon(Icons.Filled.Home, contentDescription = t.home) },
-                    label = { Text(t.home) }
+                    label = { Text(t.home, fontWeight = FontWeight.Bold) },
+                    colors = navColors
                 )
                 NavigationBarItem(
                     selected = tab == 1,
                     onClick = { tab = 1 },
                     icon = { Icon(Icons.Filled.BarChart, contentDescription = t.history) },
-                    label = { Text(t.history) }
+                    label = { Text(t.history, fontWeight = FontWeight.Bold) },
+                    colors = navColors
                 )
                 NavigationBarItem(
                     selected = tab == 2,
                     onClick = { tab = 2 },
                     icon = { Icon(Icons.Filled.Speed, contentDescription = t.speed) },
-                    label = { Text(t.speed) }
+                    label = { Text(t.speed, fontWeight = FontWeight.Bold) },
+                    colors = navColors
+                )
+                NavigationBarItem(
+                    selected = tab == 3,
+                    onClick = { tab = 3 },
+                    icon = {
+                        Icon(
+                            Icons.Filled.CleaningServices,
+                            contentDescription = if (bangla) "পরিষ্কার" else "Cleaner"
+                        )
+                    },
+                    label = {
+                        Text(
+                            if (bangla) "পরিষ্কার" else "Cleaner",
+                            fontWeight = FontWeight.Bold
+                        )
+                    },
+                    colors = navColors
                 )
             }
         }
@@ -908,6 +940,10 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
 
         }
 
+        if (tab == 3) {
+        CleanerCard(t = t, bangla = bangla)
+        }
+
         if (tab == 2) {
         SpeedCard(
             t = t,
@@ -1406,7 +1442,7 @@ fun UsageHistoryCard(t: Texts, usageAccess: Boolean, onGrant: () -> Unit) {
                 val month = remember { Stats.monthMobile(context) }
                 val wifi = remember { Stats.todayWifi(context) }
                 val days = remember { Stats.last7DaysMobile(context) }
-                val topApps = remember { Stats.topAppsToday(context, 100) }
+                val topApps = remember { Stats.topAppsToday(context, 500) }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1823,5 +1859,120 @@ fun PermissionSetupCard(t: Texts) {
             fontSize = 16.sp,
             fontWeight = FontWeight.Bold
         )
+    }
+}
+
+
+@Composable
+fun CleanerCard(t: Texts, bangla: Boolean) {
+    val context = LocalContext.current
+    val storage = remember {
+        try {
+            val stat = android.os.StatFs(
+                android.os.Environment.getDataDirectory().path
+            )
+            val total = stat.totalBytes
+            val free = stat.availableBytes
+            total to free
+        } catch (e: Exception) {
+            0L to 0L
+        }
+    }
+    val apps = remember {
+        try {
+            val pm = context.packageManager
+            pm.getInstalledApplications(0).map { info ->
+                val size = try {
+                    java.io.File(info.sourceDir).length()
+                } catch (e: Exception) {
+                    0L
+                }
+                Triple(
+                    pm.getApplicationLabel(info).toString(),
+                    info.packageName,
+                    size
+                )
+            }.sortedByDescending { it.third }.take(50)
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+    Card(
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant
+        ),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                if (bangla) "আবর্জনা পরিষ্কার" else "Junk Cleaner",
+                fontWeight = FontWeight.Bold,
+                fontSize = 18.sp
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                (if (bangla) "খালি জায়গা: " else "Free space: ") +
+                    formatBytes(storage.second) +
+                    " / " + formatBytes(storage.first),
+                fontSize = 15.sp
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                if (bangla)
+                    "বড় অ্যাপগুলো নিচে। ট্যাপ করলে সেটিংস খুলবে, সেখান থেকে Clear Cache করো।"
+                else
+                    "Big apps below. Tap to open settings, then Clear Cache.",
+                fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(12.dp))
+            apps.forEach { (label, pkg, size) ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            try {
+                                context.startActivity(
+                                    Intent(
+                                        AndroidSettings
+                                            .ACTION_APPLICATION_DETAILS_SETTINGS,
+                                        Uri.parse("package:$pkg")
+                                    )
+                                )
+                            } catch (e: Exception) {
+                            }
+                        }
+                        .padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val iconBitmap = remember(pkg) {
+                        try {
+                            val drawable =
+                                context.packageManager.getApplicationIcon(pkg)
+                            val bitmap = android.graphics.Bitmap.createBitmap(
+                                96, 96, android.graphics.Bitmap.Config.ARGB_8888
+                            )
+                            val canvas = android.graphics.Canvas(bitmap)
+                            drawable.setBounds(0, 0, 96, 96)
+                            drawable.draw(canvas)
+                            bitmap
+                        } catch (e: Exception) {
+                            null
+                        }
+                    }
+                    if (iconBitmap != null) {
+                        Image(
+                            bitmap = iconBitmap.asImageBitmap(),
+                            contentDescription = label,
+                            modifier = Modifier.size(32.dp)
+                        )
+                        Spacer(Modifier.size(10.dp))
+                    }
+                    Text(label, modifier = Modifier.weight(1f), maxLines = 1)
+                    Text(formatBytes(size), fontWeight = FontWeight.Bold)
+                }
+            }
+        }
     }
 }
