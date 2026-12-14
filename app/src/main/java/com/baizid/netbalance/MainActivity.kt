@@ -318,7 +318,6 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
                 DropdownMenu(
                     expanded = menuOpen,
                     onDismissRequest = { menuOpen = false },
-                    shape = RoundedCornerShape(20.dp),
                     modifier = Modifier
                         .background(MaterialTheme.colorScheme.surface)
                         .padding(vertical = 8.dp)
@@ -1460,6 +1459,7 @@ fun PermissionSetupCard(t: Texts) {
         }
     }
     val bangla = t.home == "হোম"
+    val tick = refresh
     val notifOk = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         ContextCompat.checkSelfPermission(
             context, Manifest.permission.POST_NOTIFICATIONS
