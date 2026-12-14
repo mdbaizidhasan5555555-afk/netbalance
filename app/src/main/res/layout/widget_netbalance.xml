@@ -9,7 +9,7 @@
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="NetBalance"
+        android:text="LETLO"
         android:textColor="#9AA3B2"
         android:textSize="12sp" />
 
