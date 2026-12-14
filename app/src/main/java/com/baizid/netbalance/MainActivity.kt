@@ -1442,7 +1442,7 @@ fun UsageHistoryCard(t: Texts, usageAccess: Boolean, onGrant: () -> Unit) {
                 val month = remember { Stats.monthMobile(context) }
                 val wifi = remember { Stats.todayWifi(context) }
                 val days = remember { Stats.last7DaysMobile(context) }
-                val topApps = remember { Stats.topAppsToday(context, 120) }
+                val topApps = remember { Stats.topAppsToday(context, 60) }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1469,7 +1469,7 @@ fun UsageHistoryCard(t: Texts, usageAccess: Boolean, onGrant: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(8.dp))
-                    var showCount by remember { mutableStateOf(30) }
+                    var showCount by remember { mutableStateOf(10) }
                     topApps.take(showCount).forEach { app ->
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
@@ -1503,7 +1503,7 @@ fun UsageHistoryCard(t: Texts, usageAccess: Boolean, onGrant: () -> Unit) {
                         }
                     }
                     if (showCount < topApps.size) {
-                        TextButton(onClick = { showCount += 30 }) {
+                        TextButton(onClick = { showCount += 10 }) {
                             Text(
                                 if (t.home == "হোম") "আরো দেখাও"
                                 else "Show more"
@@ -1901,7 +1901,7 @@ fun CleanerCard(t: Texts, bangla: Boolean) {
                     info.packageName,
                     size
                 )
-            }.sortedByDescending { it.third }.take(30)
+            }.sortedByDescending { it.third }.take(10)
         } catch (e: Exception) {
             emptyList()
         }
