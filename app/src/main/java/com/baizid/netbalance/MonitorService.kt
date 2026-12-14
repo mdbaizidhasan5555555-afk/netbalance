@@ -73,6 +73,8 @@ class MonitorService : Service() {
         if (job == null) {
             sessionBaseline = Prefs.mobileBytes()
             sessionStartTime = System.currentTimeMillis()
+            getSharedPreferences("data_monitor", Context.MODE_PRIVATE)
+                .edit().putLong("widget_session_baseline", sessionBaseline).apply()
             lastRx = Prefs.mobileRx()
             lastTx = Prefs.mobileTx()
             startForeground(NOTIFICATION_ID, buildNotification(0, 0))
@@ -88,11 +90,63 @@ class MonitorService : Service() {
                     if (!paused) {
                         val nm = getSystemService(NotificationManager::class.java)
                         nm.notify(NOTIFICATION_ID, buildNotification(downSpeed, upSpeed))
+                        checkWarnings()
+                        NetBalanceWidget.refresh(this@MonitorService)
                     }
                 }
             }
         }
         return START_STICKY
+    }
+
+
+    /** 50/75/90% usage warnings and pack-expiry reminder, once each. */
+    private fun checkWarnings() {
+        val entered = Prefs.enteredBalanceMb(this) ?: return
+        val remaining = Prefs.remainingMb(this) ?: return
+        if (entered > 0) {
+            val usedPercent = ((entered - remaining) / entered * 100).toInt()
+            for (threshold in listOf(90, 75, 50)) {
+                if (usedPercent >= threshold && !Settings.warningSent(this, threshold)) {
+                    Settings.markWarningSent(this, threshold)
+                    alert(
+                        2000 + threshold,
+                        "Data warning: $threshold% used",
+                        "Remaining ${formatMb(remaining)} of ${formatMb(entered)}"
+                    )
+                    break
+                }
+            }
+        }
+        val expiry = Settings.expiryMillis(this)
+        if (expiry > 0 && !Settings.expiryWarned(this)) {
+            val oneDay = 24L * 60 * 60 * 1000
+            if (expiry - System.currentTimeMillis() in 0..oneDay) {
+                Settings.markExpiryWarned(this)
+                alert(
+                    3000,
+                    "Data pack expires soon",
+                    "Your pack expires within 1 day. Remaining ${formatMb(remaining)}"
+                )
+            }
+        }
+    }
+
+    private fun alert(id: Int, title: String, text: String) {
+        val openIntent = PendingIntent.getActivity(
+            this, id,
+            Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE
+        )
+        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.stat_sys_warning)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setContentIntent(openIntent)
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .build()
+        getSystemService(NotificationManager::class.java).notify(id, notification)
     }
 
     private fun buildNotification(downSpeed: Long, upSpeed: Long): Notification {
