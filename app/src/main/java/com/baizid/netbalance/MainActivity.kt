@@ -377,23 +377,6 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
                     label = { Text(t.speed, fontWeight = FontWeight.Bold) },
                     colors = navColors
                 )
-                NavigationBarItem(
-                    selected = tab == 3,
-                    onClick = { tab = 3 },
-                    icon = {
-                        Icon(
-                            Icons.Filled.CleaningServices,
-                            contentDescription = if (bangla) "পরিষ্কার" else "Cleaner"
-                        )
-                    },
-                    label = {
-                        Text(
-                            if (bangla) "পরিষ্কার" else "Cleaner",
-                            fontWeight = FontWeight.Bold
-                        )
-                    },
-                    colors = navColors
-                )
             }
         }
     ) { padding ->
@@ -938,10 +921,6 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
             modifier = Modifier.fillMaxWidth()
         )
 
-        }
-
-        if (tab == 3) {
-        CleanerCard(t = t, bangla = bangla)
         }
 
         if (tab == 2) {
