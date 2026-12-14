@@ -16,6 +16,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -183,6 +185,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
     val context = LocalContext.current
@@ -270,6 +273,7 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column {
+                var showSecret by remember { mutableStateOf(false) }
                 Text(
                     buildAnnotatedString {
                         withStyle(
@@ -278,11 +282,26 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
                             )
                         ) { append("NETLO") }
                     },
-                    fontSize = 32.sp,
+                    fontSize = 38.sp,
                     fontWeight = FontWeight.Black,
-                    fontStyle = FontStyle.Italic,
-                    letterSpacing = 2.sp
+                    letterSpacing = 1.sp,
+                    modifier = Modifier.combinedClickable(
+                        onClick = {},
+                        onLongClick = { showSecret = true }
+                    )
                 )
+                if (showSecret) {
+                    AlertDialog(
+                        onDismissRequest = { showSecret = false },
+                        title = { Text("Developer Bayzid") },
+                        text = { Text("NETLO") },
+                        confirmButton = {
+                            TextButton(onClick = { showSecret = false }) {
+                                Text("OK")
+                            }
+                        }
+                    )
+                }
                 Text(
                     t.dashboard,
                     fontSize = 13.sp,
@@ -1241,10 +1260,9 @@ fun SplashScreen() {
                         append("LO")
                     }
                 },
-                fontSize = 56.sp,
+                fontSize = 62.sp,
                 fontWeight = FontWeight.Black,
-                fontStyle = FontStyle.Italic,
-                letterSpacing = 4.sp
+                letterSpacing = 2.sp
             )
             Spacer(Modifier.height(28.dp))
             val progress by animateFloatAsState(
