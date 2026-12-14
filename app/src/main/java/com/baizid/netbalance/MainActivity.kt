@@ -79,7 +79,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -255,7 +259,16 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column {
-                Text("LETLO", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    buildAnnotatedString {
+                        withStyle(SpanStyle(color = Color(0xFF0B7A55))) { append("LET") }
+                        withStyle(SpanStyle(color = Color(0xFFF5A800))) { append("LO") }
+                    },
+                    fontSize = 26.sp,
+                    fontWeight = FontWeight.Black,
+                    fontStyle = FontStyle.Italic,
+                    letterSpacing = 2.sp
+                )
                 Text(
                     t.dashboard,
                     fontSize = 13.sp,
@@ -956,10 +969,18 @@ fun SplashScreen() {
                 label = "nameAlpha"
             )
             Text(
-                "LETLO",
-                color = Color.White.copy(alpha = nameAlpha),
-                fontSize = 34.sp,
-                fontWeight = FontWeight.Bold
+                buildAnnotatedString {
+                    withStyle(SpanStyle(color = Color.White.copy(alpha = nameAlpha))) {
+                        append("LET")
+                    }
+                    withStyle(SpanStyle(color = Color(0xFFFFD21F).copy(alpha = nameAlpha))) {
+                        append("LO")
+                    }
+                },
+                fontSize = 44.sp,
+                fontWeight = FontWeight.Black,
+                fontStyle = FontStyle.Italic,
+                letterSpacing = 4.sp
             )
             Spacer(Modifier.height(28.dp))
             val progress by animateFloatAsState(
