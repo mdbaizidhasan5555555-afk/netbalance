@@ -189,6 +189,8 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
     var speedTesting by remember { mutableStateOf(false) }
     var usageAccess by remember { mutableStateOf(Stats.hasUsageAccess(context)) }
     var tab by remember { mutableStateOf(0) }
+    var speedHistory by remember { mutableStateOf<List<Long>>(emptyList()) }
+    var showLimitDialog by remember { mutableStateOf(false) }
 
     var remainingMb by remember { mutableStateOf(Prefs.remainingMb(context)) }
     var enteredMb by remember { mutableStateOf(Prefs.enteredBalanceMb(context)) }
@@ -212,6 +214,7 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
             remainingMb = Prefs.remainingMb(context)
             enteredMb = Prefs.enteredBalanceMb(context)
             usageAccess = Stats.hasUsageAccess(context)
+            speedHistory = (speedHistory + downSpeed).takeLast(30)
         }
     }
 
@@ -342,6 +345,13 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
                         }
                     )
                     DropdownMenuItem(
+                        text = { Text(if (bangla) "দৈনিক লিমিট" else "Daily Limit") },
+                        onClick = {
+                            showLimitDialog = true
+                            menuOpen = false
+                        }
+                    )
+                    DropdownMenuItem(
                         text = { Text(if (bangla) "অ্যাপ সম্পর্কে" else "About") },
                         onClick = {
                             showAbout = true
@@ -377,12 +387,20 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
             Prefs.saveOperator(context, it)
         })
 
+        SimInfoCard(t = t)
+
         RemainingDataCard(
             t = t,
             operator = operator,
             remainingMb = remainingMb,
             enteredMb = enteredMb,
             expiryMillis = Settings.expiryMillis(context),
+            daysLeft = remember(remainingMb, usageAccess) {
+                if (usageAccess && remainingMb != null) {
+                    val avgDailyMb = Stats.weekMobile(context) / 7.0 / 1024 / 1024
+                    if (avgDailyMb > 0) remainingMb / avgDailyMb else null
+                } else null
+            },
             onSetBalance = { showBalanceDialog = true },
             onDialBalance = { dial(operator.ussdBalanceCode) },
             onDialOffers = { dial(operator.ussdOfferCode) }
@@ -425,6 +443,7 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
             }
         )
 
+        SpeedGraphCard(t = t, history = speedHistory)
         }
 
         if (tab == 1) {
@@ -434,6 +453,8 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
             )
         })
 
+        PackHistoryCard(t = t)
+        DataSaverTipsCard(t = t)
         }
 
         if (tab == 0) {
@@ -496,13 +517,47 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
     }
     }
 
+    if (showLimitDialog) {
+        var limitText by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showLimitDialog = false },
+            title = { Text(if (bangla) "দৈনিক লিমিট (MB)" else "Daily Limit (MB)") },
+            text = {
+                Column {
+                    Text(
+                        if (bangla) "দিনে এই MB-এর বেশি খরচ হলে সতর্ক করবে। 0 দিলে বন্ধ।"
+                        else "Warn when daily usage passes this MB. 0 = off."
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedTextField(
+                        value = limitText,
+                        onValueChange = { limitText = it },
+                        label = { Text("MB") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    Extras.setDailyLimitMb(context, limitText.toDoubleOrNull() ?: 0.0)
+                    showLimitDialog = false
+                }) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showLimitDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
+
     if (showBalanceDialog) {
         BalanceDialog(
             t = t,
             operator = operator,
             onDismiss = { showBalanceDialog = false },
-            onSave = { mb, expiryDays ->
+            onSave = { mb, expiryDays, price ->
                 Prefs.saveBalanceMb(context, mb)
+                Extras.addPackEntry(context, mb, price, expiryDays)
                 if (expiryDays > 0) {
                     Settings.setExpiryMillis(
                         context,
@@ -551,11 +606,12 @@ fun BalanceDialog(
     t: Texts,
     operator: Operator,
     onDismiss: () -> Unit,
-    onSave: (Double, Int) -> Unit
+    onSave: (Double, Int, Int) -> Unit
 ) {
     var gbText by remember { mutableStateOf("") }
     var mbText by remember { mutableStateOf("") }
     var daysText by remember { mutableStateOf("") }
+    var priceText by remember { mutableStateOf("") }
     val gb = gbText.toDoubleOrNull() ?: 0.0
     val mb = mbText.toDoubleOrNull() ?: 0.0
     val totalMb = gb * 1024 + mb
@@ -595,6 +651,14 @@ fun BalanceDialog(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true
                 )
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = priceText,
+                    onValueChange = { priceText = it },
+                    label = { Text("দাম (টাকা) / Price (BDT)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true
+                )
                 Spacer(Modifier.height(8.dp))
                 Text(
                     "Total: ${formatMb(totalMb)}",
@@ -605,7 +669,7 @@ fun BalanceDialog(
         },
         confirmButton = {
             TextButton(
-                onClick = { onSave(totalMb, daysText.toIntOrNull() ?: 0) },
+                onClick = { onSave(totalMb, daysText.toIntOrNull() ?: 0, priceText.toIntOrNull() ?: 0) },
                 enabled = valid
             ) { Text("Save") }
         },
@@ -675,6 +739,7 @@ fun RemainingDataCard(
     remainingMb: Double?,
     enteredMb: Double?,
     expiryMillis: Long,
+    daysLeft: Double?,
     onSetBalance: () -> Unit,
     onDialBalance: () -> Unit,
     onDialOffers: () -> Unit
@@ -699,6 +764,17 @@ fun RemainingDataCard(
                     "${t.expiry}: $date",
                     color = Color.White.copy(alpha = 0.85f),
                     fontSize = 13.sp
+                )
+            }
+            if (daysLeft != null) {
+                Text(
+                    if (t.home == "হোম")
+                        "এই হারে চলবে আরও প্রায় ${daysLeft.toInt()} দিন"
+                    else
+                        "About ${daysLeft.toInt()} days left at this rate",
+                    color = Color.White.copy(alpha = 0.9f),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold
                 )
             }
             Spacer(Modifier.height(12.dp))
@@ -996,6 +1072,171 @@ fun SplashScreen() {
                 color = Color(0xFFFFD21F),
                 trackColor = Color.White.copy(alpha = 0.25f)
             )
+        }
+    }
+}
+
+
+@Composable
+fun SimInfoCard(t: Texts) {
+    val context = LocalContext.current
+    val sims = remember {
+        try {
+            val sm = context.getSystemService(
+                android.content.Context.TELEPHONY_SUBSCRIPTION_SERVICE
+            ) as android.telephony.SubscriptionManager
+            sm.activeSubscriptionInfoList?.map {
+                "SIM ${it.simSlotIndex + 1}: ${it.carrierName}"
+            } ?: emptyList()
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+    if (sims.isNotEmpty()) {
+        Card(
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceVariant
+            )
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text(
+                    if (t.home == "হোম") "আমার সিম" else "My SIMs",
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(Modifier.height(6.dp))
+                sims.forEach { Text(it, fontSize = 14.sp) }
+            }
+        }
+    }
+}
+
+@Composable
+fun PackHistoryCard(t: Texts) {
+    val context = LocalContext.current
+    val history = remember { Extras.packHistory(context) }
+    Card(
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant
+        )
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                if (t.home == "হোম") "প্যাক কেনার হিসাব" else "Pack Purchases",
+                fontWeight = FontWeight.SemiBold, fontSize = 16.sp
+            )
+            Spacer(Modifier.height(10.dp))
+            if (history.isEmpty()) {
+                Text(
+                    if (t.home == "হোম")
+                        "ব্যালেন্স বসানোর সময় দাম লিখলে এখানে হিসাব থাকবে।"
+                    else
+                        "Enter price when setting balance to keep records here.",
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                history.take(10).forEach { entry ->
+                    val date = SimpleDateFormat("dd MMM yyyy", Locale.ENGLISH)
+                        .format(Date(entry.time))
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(date, fontSize = 14.sp)
+                        Text(
+                            "${formatMb(entry.mb)}" +
+                                if (entry.price > 0) "  •  ৳${entry.price}" else "",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun DataSaverTipsCard(t: Texts) {
+    val context = LocalContext.current
+    val topApp = remember {
+        if (Stats.hasUsageAccess(context))
+            Stats.topAppsToday(context, 1).firstOrNull() else null
+    }
+    Card(
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant
+        )
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                if (t.home == "হোম") "ডেটা সেভার টিপস" else "Data Saver Tips",
+                fontWeight = FontWeight.SemiBold, fontSize = 16.sp
+            )
+            Spacer(Modifier.height(8.dp))
+            if (topApp != null && topApp.label != "System") {
+                Text(
+                    if (t.home == "হোম")
+                        "আজ সবচেয়ে বেশি ডেটা খেয়েছে ${topApp.label} (${formatBytes(topApp.bytes)})। " +
+                            "ওই অ্যাপের সেটিংসে ভিডিও কোয়ালিটি কমিয়ে দাও।"
+                    else
+                        "${topApp.label} used the most today (${formatBytes(topApp.bytes)}). " +
+                            "Lower its video quality in settings.",
+                    fontSize = 14.sp
+                )
+                Spacer(Modifier.height(6.dp))
+            }
+            Text(
+                if (t.home == "হোম")
+                    "• YouTube/Facebook-এ ভিডিও 360p-তে দেখো\n" +
+                        "• অটো-প্লে ভিডিও বন্ধ রাখো\n" +
+                        "• বড় download Wi-Fi-তে করো"
+                else
+                    "• Watch videos at 360p\n" +
+                        "• Turn off auto-play videos\n" +
+                        "• Do big downloads on Wi-Fi",
+                fontSize = 14.sp
+            )
+        }
+    }
+}
+
+@Composable
+fun SpeedGraphCard(t: Texts, history: List<Long>) {
+    Card(
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant
+        )
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                if (t.home == "হোম") "স্পিড গ্রাফ" else "Speed Graph",
+                fontWeight = FontWeight.SemiBold, fontSize = 16.sp
+            )
+            Spacer(Modifier.height(10.dp))
+            val lineColor = MaterialTheme.colorScheme.primary
+            Canvas(modifier = Modifier.fillMaxWidth().height(90.dp)) {
+                if (history.size > 1) {
+                    val max = (history.maxOrNull() ?: 1L).coerceAtLeast(1L)
+                    val stepX = size.width / (history.size - 1)
+                    for (i in 0 until history.size - 1) {
+                        val x1 = i * stepX
+                        val y1 = size.height - (history[i].toFloat() / max) * size.height
+                        val x2 = (i + 1) * stepX
+                        val y2 = size.height - (history[i + 1].toFloat() / max) * size.height
+                        drawLine(
+                            color = lineColor,
+                            start = Offset(x1, y1),
+                            end = Offset(x2, y2),
+                            strokeWidth = 4f
+                        )
+                    }
+                }
+            }
         }
     }
 }
