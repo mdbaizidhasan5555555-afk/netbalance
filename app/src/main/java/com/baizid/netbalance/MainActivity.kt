@@ -80,6 +80,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -855,9 +856,14 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
                     fontSize = 30.sp,
                     fontWeight = FontWeight.Black
                 )
-                val topApps = remember(usageAccess) {
-                    if (usageAccess) Stats.topAppsToday(context, 3)
-                    else emptyList()
+                val topApps by produceState(
+                    initialValue = emptyList<Stats.AppUsage>(), usageAccess
+                ) {
+                    value = if (usageAccess) {
+                        kotlinx.coroutines.withContext(Dispatchers.IO) {
+                            Stats.topAppsToday(context, 3)
+                        }
+                    } else emptyList()
                 }
                 if (topApps.isNotEmpty()) {
                     Spacer(Modifier.height(10.dp))
@@ -1421,7 +1427,11 @@ fun UsageHistoryCard(t: Texts, usageAccess: Boolean, onGrant: () -> Unit) {
                 val month = remember { Stats.monthMobile(context) }
                 val wifi = remember { Stats.todayWifi(context) }
                 val days = remember { Stats.last7DaysMobile(context) }
-                val topApps = remember { Stats.topAppsToday(context, 60) }
+                val topApps by produceState(initialValue = emptyList<Stats.AppUsage>()) {
+                    value = kotlinx.coroutines.withContext(Dispatchers.IO) {
+                        Stats.topAppsToday(context, 60)
+                    }
+                }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
