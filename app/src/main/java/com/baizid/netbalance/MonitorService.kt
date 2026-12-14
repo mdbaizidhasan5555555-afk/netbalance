@@ -40,14 +40,38 @@ class MonitorService : Service() {
     private var lastRx: Long = 0
     private var lastTx: Long = 0
     private var paused = false
+    private var dataOn = false
     private lateinit var connectivityManager: ConnectivityManager
 
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
-            // Mobile data turned on: start a new session count.
+            // Mobile data turned on: show notification, start new session.
+            dataOn = true
             sessionBaseline = Prefs.mobileBytes()
             sessionStartTime = System.currentTimeMillis()
+            getSharedPreferences("data_monitor", Context.MODE_PRIVATE)
+                .edit().putLong("widget_session_baseline", sessionBaseline).apply()
+            lastRx = Prefs.mobileRx()
+            lastTx = Prefs.mobileTx()
+            startForeground(NOTIFICATION_ID, buildNotification(0, 0))
         }
+
+        override fun onLost(network: Network) {
+            // Mobile data turned off: hide notification automatically.
+            dataOn = false
+            stopForeground(STOP_FOREGROUND_REMOVE)
+        }
+
+        override fun onUnavailable() {
+            dataOn = false
+            stopForeground(STOP_FOREGROUND_REMOVE)
+        }
+    }
+
+    private fun isCellularDataOn(): Boolean {
+        val network = connectivityManager.activeNetwork ?: return false
+        val caps = connectivityManager.getNetworkCapabilities(network) ?: return false
+        return caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
     }
 
     override fun onCreate() {
@@ -78,6 +102,11 @@ class MonitorService : Service() {
             lastRx = Prefs.mobileRx()
             lastTx = Prefs.mobileTx()
             startForeground(NOTIFICATION_ID, buildNotification(0, 0))
+            dataOn = isCellularDataOn()
+            if (!dataOn) {
+                // Data is off: hide notification until data turns on.
+                stopForeground(STOP_FOREGROUND_REMOVE)
+            }
             job = scope.launch {
                 while (true) {
                     delay(1000)
@@ -87,7 +116,7 @@ class MonitorService : Service() {
                     val upSpeed = (tx - lastTx).coerceAtLeast(0)
                     lastRx = rx
                     lastTx = tx
-                    if (!paused) {
+                    if (!paused && dataOn) {
                         val nm = getSystemService(NotificationManager::class.java)
                         nm.notify(NOTIFICATION_ID, buildNotification(downSpeed, upSpeed))
                         checkWarnings()
@@ -140,7 +169,7 @@ class MonitorService : Service() {
             alert(
                 5000,
                 "Night offers",
-                "Check night data offers with the Offers button in LETLO"
+                "Check night data offers with the Offers button in NETLO"
             )
         }
         val expiry = Settings.expiryMillis(this)
