@@ -13,6 +13,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -70,6 +71,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -550,20 +552,19 @@ fun OperatorSelector(t: Texts, selected: Operator, onSelect: (Operator) -> Unit)
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(op.brandColor)
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            op.shortName,
-                            color = Color.White,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
+                    Image(
+                        painter = painterResource(
+                            id = when (op) {
+                                Operator.GRAMEENPHONE -> R.drawable.logo_gp
+                                Operator.ROBI -> R.drawable.logo_robi
+                                Operator.AIRTEL -> R.drawable.logo_airtel
+                                Operator.BANGLALINK -> R.drawable.logo_banglalink
+                                Operator.TELETALK -> R.drawable.logo_teletalk
+                            }
+                        ),
+                        contentDescription = op.displayName,
+                        modifier = Modifier.size(40.dp)
+                    )
                     Spacer(Modifier.size(12.dp))
                     Text(op.displayName, modifier = Modifier.weight(1f))
                     Text(
