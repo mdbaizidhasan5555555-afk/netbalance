@@ -47,7 +47,7 @@
         <receiver
             android:name=".NetBalanceWidget"
             android:exported="true"
-            android:label="NetBalance">
+            android:label="LETLO">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
