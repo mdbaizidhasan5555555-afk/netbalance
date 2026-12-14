@@ -1469,10 +1469,10 @@ fun UsageHistoryCard(t: Texts, usageAccess: Boolean, onGrant: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(8.dp))
-                    var showCount by remember { mutableStateOf(10) }
+                    var showCount by remember { mutableStateOf(5) }
                     topApps.take(showCount).forEach { app ->
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             val iconBitmap = remember(app.packageName) {
@@ -1503,7 +1503,7 @@ fun UsageHistoryCard(t: Texts, usageAccess: Boolean, onGrant: () -> Unit) {
                         }
                     }
                     if (showCount < topApps.size) {
-                        TextButton(onClick = { showCount += 10 }) {
+                        TextButton(onClick = { showCount += 5 }) {
                             Text(
                                 if (t.home == "হোম") "আরো দেখাও"
                                 else "Show more"
@@ -1901,7 +1901,7 @@ fun CleanerCard(t: Texts, bangla: Boolean) {
                     info.packageName,
                     size
                 )
-            }.sortedByDescending { it.third }.take(10)
+            }.sortedByDescending { it.third }.take(5)
         } catch (e: Exception) {
             emptyList()
         }
