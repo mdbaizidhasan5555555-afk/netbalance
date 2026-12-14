@@ -444,7 +444,7 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
                         text = {
                             Column {
                                 Text(
-                                    "DEVELOPER BAYZID",
+                                    "DEVELOPER BAIZID HASAN",
                                     fontSize = 20.sp,
                                     fontWeight = FontWeight.Black,
                                     letterSpacing = 1.sp,
