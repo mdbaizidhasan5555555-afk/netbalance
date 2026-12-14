@@ -6,9 +6,13 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings as AndroidSettings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -23,7 +27,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -38,7 +41,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -56,10 +58,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -67,7 +72,51 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.net.HttpURLConnection
+import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/** UI texts in Bangla / English. */
+class Texts(private val bn: Boolean) {
+    val dashboard get() = if (bn) "ডেটা ব্যবহারের ড্যাশবোর্ড" else "Data usage dashboard"
+    val operatorSim get() = if (bn) "অপারেটর / সিম" else "Operator / SIM"
+    val remainingData get() = if (bn) "অবশিষ্ট ডেটা" else "Remaining Data"
+    val notSetYet get() = if (bn) "এখনো বসানো হয়নি" else "Not set yet"
+    val notSet get() = if (bn) "বসানো হয়নি" else "Not set"
+    val check get() = if (bn) "চেক" else "Check"
+    val offers get() = if (bn) "অফার" else "Offers"
+    val setBalance get() = if (bn) "ব্যালেন্স বসাও" else "Set Balance"
+    val sessionUsage get() = if (bn) "সেশন খরচ" else "Session Usage"
+    val remaining get() = if (bn) "অবশিষ্ট" else "Remaining"
+    val download get() = if (bn) "ডাউনলোড" else "Download"
+    val upload get() = if (bn) "আপলোড" else "Upload"
+    val speedTest get() = if (bn) "স্পিড টেস্ট" else "Speed Test"
+    val testing get() = if (bn) "মাপা হচ্ছে..." else "Testing..."
+    val usageHistory get() = if (bn) "ব্যবহারের হিসাব" else "Usage History"
+    val today get() = if (bn) "আজ" else "Today"
+    val thisWeek get() = if (bn) "এই সপ্তাহ" else "This Week"
+    val thisMonth get() = if (bn) "এই মাস" else "This Month"
+    val wifiToday get() = if (bn) "আজ Wi-Fi" else "Wi-Fi Today"
+    val last7Days get() = if (bn) "শেষ ৭ দিন (মোবাইল ডেটা)" else "Last 7 days (mobile data)"
+    val topApps get() = if (bn) "কোন অ্যাপ কত MB খেলো (আজ)" else "Top apps today"
+    val grantUsage get() = if (bn) "হিসাব দেখতে Usage Access অনুমতি দাও" else "Grant Usage Access to see history"
+    val grant get() = if (bn) "অনুমতি দাও" else "Grant"
+    val startMonitor get() = if (bn) "নোটিফিকেশন মনিটর চালু করো" else "Start Notification Monitor"
+    val stopMonitor get() = if (bn) "নোটিফিকেশন মনিটর বন্ধ করো" else "Stop Notification Monitor"
+    val startFloating get() = if (bn) "Floating স্পিড চালু করো" else "Start Floating Speed"
+    val stopFloating get() = if (bn) "Floating স্পিড বন্ধ করো" else "Stop Floating Speed"
+    val expiry get() = if (bn) "মেয়াদ" else "Expires"
+    val note get() = if (bn)
+        "নোটিফিকেশনে অবশিষ্ট MB, ডাটা অন করার পরের খরচ আর লাইভ স্পিড দেখাবে।"
+    else
+        "The notification shows remaining MB, session usage and live speed."
+}
 
 class MainActivity : ComponentActivity() {
 
@@ -88,10 +137,19 @@ class MainActivity : ComponentActivity() {
             val useDark = darkTheme ?: isSystemInDarkTheme()
             MaterialTheme(colorScheme = if (useDark) darkColorScheme() else lightColorScheme()) {
                 Surface(modifier = Modifier.fillMaxSize()) {
-                    Dashboard(
-                        darkTheme = useDark,
-                        onToggleTheme = { darkTheme = !useDark }
-                    )
+                    var showSplash by remember { mutableStateOf(true) }
+                    LaunchedEffect(Unit) {
+                        delay(2000)
+                        showSplash = false
+                    }
+                    if (showSplash) {
+                        SplashScreen()
+                    } else {
+                        Dashboard(
+                            darkTheme = useDark,
+                            onToggleTheme = { darkTheme = !useDark }
+                        )
+                    }
                 }
             }
         }
@@ -101,11 +159,17 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var bangla by remember { mutableStateOf(Settings.isBangla(context)) }
+    val t = Texts(bangla)
     var operator by remember { mutableStateOf(Prefs.loadOperator(context)) }
     var monitoring by remember { mutableStateOf(false) }
+    var floating by remember { mutableStateOf(false) }
     var showBalanceDialog by remember { mutableStateOf(false) }
+    var speedTestResult by remember { mutableStateOf<String?>(null) }
+    var speedTesting by remember { mutableStateOf(false) }
+    var usageAccess by remember { mutableStateOf(Stats.hasUsageAccess(context)) }
 
-    // Live values, refreshed every second.
     var remainingMb by remember { mutableStateOf(Prefs.remainingMb(context)) }
     var enteredMb by remember { mutableStateOf(Prefs.enteredBalanceMb(context)) }
     var downSpeed by remember { mutableLongStateOf(0) }
@@ -127,7 +191,14 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
             sessionBytes = (Prefs.mobileBytes() - sessionBaseline).coerceAtLeast(0)
             remainingMb = Prefs.remainingMb(context)
             enteredMb = Prefs.enteredBalanceMb(context)
+            usageAccess = Stats.hasUsageAccess(context)
         }
+    }
+
+    fun dial(code: String) {
+        context.startActivity(
+            Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(code)))
+        )
     }
 
     Column(
@@ -145,36 +216,42 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
             Column {
                 Text("NetBalance", fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    "Data usage dashboard",
+                    t.dashboard,
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            IconButton(onClick = onToggleTheme) {
-                Icon(
-                    imageVector = if (darkTheme) Icons.Filled.LightMode else Icons.Filled.DarkMode,
-                    contentDescription = "Toggle theme"
-                )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = {
+                    bangla = !bangla
+                    Settings.setBangla(context, bangla)
+                }) {
+                    Text(if (bangla) "EN" else "বাংলা", fontWeight = FontWeight.Bold)
+                }
+                IconButton(onClick = onToggleTheme) {
+                    Icon(
+                        imageVector = if (darkTheme) Icons.Filled.LightMode
+                        else Icons.Filled.DarkMode,
+                        contentDescription = "Toggle theme"
+                    )
+                }
             }
         }
 
-        OperatorSelector(selected = operator, onSelect = {
+        OperatorSelector(t = t, selected = operator, onSelect = {
             operator = it
             Prefs.saveOperator(context, it)
         })
 
         RemainingDataCard(
+            t = t,
             operator = operator,
             remainingMb = remainingMb,
             enteredMb = enteredMb,
+            expiryMillis = Settings.expiryMillis(context),
             onSetBalance = { showBalanceDialog = true },
-            onDialUssd = {
-                val intent = Intent(
-                    Intent.ACTION_DIAL,
-                    Uri.parse("tel:" + Uri.encode(operator.ussdBalanceCode))
-                )
-                context.startActivity(intent)
-            }
+            onDialBalance = { dial(operator.ussdBalanceCode) },
+            onDialOffers = { dial(operator.ussdOfferCode) }
         )
 
         Row(
@@ -182,18 +259,40 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             UsageCard(
-                title = "Session Usage",
+                title = t.sessionUsage,
                 value = formatBytes(sessionBytes),
                 modifier = Modifier.weight(1f)
             )
             UsageCard(
-                title = "Remaining",
-                value = remainingMb?.let { formatMb(it) } ?: "Not set",
+                title = t.remaining,
+                value = remainingMb?.let { formatMb(it) } ?: t.notSet,
                 modifier = Modifier.weight(1f)
             )
         }
 
-        SpeedCard(downSpeed = downSpeed, upSpeed = upSpeed)
+        SpeedCard(
+            t = t,
+            downSpeed = downSpeed,
+            upSpeed = upSpeed,
+            testing = speedTesting,
+            result = speedTestResult,
+            onSpeedTest = {
+                if (!speedTesting) {
+                    speedTesting = true
+                    speedTestResult = null
+                    scope.launch {
+                        speedTestResult = runSpeedTest()
+                        speedTesting = false
+                    }
+                }
+            }
+        )
+
+        UsageHistoryCard(t = t, usageAccess = usageAccess, onGrant = {
+            context.startActivity(
+                Intent(AndroidSettings.ACTION_USAGE_ACCESS_SETTINGS)
+            )
+        })
 
         Button(
             onClick = {
@@ -205,23 +304,42 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
                     monitoring = true
                 }
             },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(54.dp),
+            modifier = Modifier.fillMaxWidth().height(54.dp),
             shape = RoundedCornerShape(14.dp),
             colors = ButtonDefaults.buttonColors(containerColor = operator.brandColor)
         ) {
             Text(
-                if (monitoring) "Stop Notification Monitor"
-                else "Start Notification Monitor",
+                if (monitoring) t.stopMonitor else t.startMonitor,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold
             )
         }
 
+        OutlinedButton(
+            onClick = {
+                if (floating) {
+                    FloatingService.stop(context)
+                    floating = false
+                } else if (AndroidSettings.canDrawOverlays(context)) {
+                    FloatingService.start(context)
+                    floating = true
+                } else {
+                    context.startActivity(
+                        Intent(
+                            AndroidSettings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                            Uri.parse("package:" + context.packageName)
+                        )
+                    )
+                }
+            },
+            modifier = Modifier.fillMaxWidth().height(50.dp),
+            shape = RoundedCornerShape(14.dp)
+        ) {
+            Text(if (floating) t.stopFloating else t.startFloating)
+        }
+
         Text(
-            "The notification shows remaining MB, MB used since data was " +
-                "turned on, and live speed. Status bar shows download speed.",
+            t.note,
             fontSize = 12.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -229,10 +347,17 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
 
     if (showBalanceDialog) {
         BalanceDialog(
+            t = t,
             operator = operator,
             onDismiss = { showBalanceDialog = false },
-            onSave = { mb ->
+            onSave = { mb, expiryDays ->
                 Prefs.saveBalanceMb(context, mb)
+                if (expiryDays > 0) {
+                    Settings.setExpiryMillis(
+                        context,
+                        System.currentTimeMillis() + expiryDays * 24L * 60 * 60 * 1000
+                    )
+                }
                 remainingMb = Prefs.remainingMb(context)
                 enteredMb = Prefs.enteredBalanceMb(context)
                 showBalanceDialog = false
@@ -241,26 +366,56 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
     }
 }
 
+/** Downloads a test file and reports the measured speed. */
+suspend fun runSpeedTest(): String = withContext(Dispatchers.IO) {
+    try {
+        val url = URL("https://speed.cloudflare.com/__down?bytes=25000000")
+        val connection = url.openConnection() as HttpURLConnection
+        connection.connectTimeout = 10000
+        connection.readTimeout = 30000
+        val start = System.currentTimeMillis()
+        var total = 0L
+        connection.inputStream.use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                total += read
+                if (System.currentTimeMillis() - start > 15000) break
+            }
+        }
+        val seconds = (System.currentTimeMillis() - start) / 1000.0
+        if (seconds <= 0 || total == 0L) "Failed"
+        else {
+            val mbps = total * 8 / seconds / 1_000_000
+            String.format("%.1f Mbps", mbps)
+        }
+    } catch (e: Exception) {
+        "Failed: check internet"
+    }
+}
+
 @Composable
 fun BalanceDialog(
+    t: Texts,
     operator: Operator,
     onDismiss: () -> Unit,
-    onSave: (Double) -> Unit
+    onSave: (Double, Int) -> Unit
 ) {
     var gbText by remember { mutableStateOf("") }
     var mbText by remember { mutableStateOf("") }
+    var daysText by remember { mutableStateOf("") }
     val gb = gbText.toDoubleOrNull() ?: 0.0
     val mb = mbText.toDoubleOrNull() ?: 0.0
     val totalMb = gb * 1024 + mb
     val valid = (gbText.isNotBlank() || mbText.isNotBlank()) && totalMb > 0
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Set Remaining Data") },
+        title = { Text(t.setBalance) },
         text = {
             Column {
                 Text(
-                    "Dial ${operator.ussdBalanceCode} to check your " +
-                        "${operator.displayName} balance, then enter it here."
+                    "${t.check} ${operator.ussdBalanceCode} — ${operator.displayName}"
                 )
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -281,9 +436,17 @@ fun BalanceDialog(
                         modifier = Modifier.weight(1f)
                     )
                 }
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = daysText,
+                    onValueChange = { daysText = it },
+                    label = { Text("মেয়াদ (দিন) / Validity (days)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true
+                )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Example: 2 GB 350 MB. Total: ${formatMb(totalMb)}",
+                    "Total: ${formatMb(totalMb)}",
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -291,7 +454,7 @@ fun BalanceDialog(
         },
         confirmButton = {
             TextButton(
-                onClick = { onSave(totalMb) },
+                onClick = { onSave(totalMb, daysText.toIntOrNull() ?: 0) },
                 enabled = valid
             ) { Text("Save") }
         },
@@ -302,7 +465,7 @@ fun BalanceDialog(
 }
 
 @Composable
-fun OperatorSelector(selected: Operator, onSelect: (Operator) -> Unit) {
+fun OperatorSelector(t: Texts, selected: Operator, onSelect: (Operator) -> Unit) {
     Card(
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
@@ -311,7 +474,7 @@ fun OperatorSelector(selected: Operator, onSelect: (Operator) -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.SimCard, contentDescription = null, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.size(8.dp))
-                Text("Operator / SIM", fontWeight = FontWeight.SemiBold)
+                Text(t.operatorSim, fontWeight = FontWeight.SemiBold)
             }
             Spacer(Modifier.height(12.dp))
             Operator.entries.forEach { op ->
@@ -356,56 +519,73 @@ fun OperatorSelector(selected: Operator, onSelect: (Operator) -> Unit) {
 
 @Composable
 fun RemainingDataCard(
+    t: Texts,
     operator: Operator,
     remainingMb: Double?,
     enteredMb: Double?,
+    expiryMillis: Long,
     onSetBalance: () -> Unit,
-    onDialUssd: () -> Unit
+    onDialBalance: () -> Unit,
+    onDialOffers: () -> Unit
 ) {
     Card(
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = operator.brandColor)
     ) {
         Column(modifier = Modifier.padding(20.dp)) {
-            Text("Remaining Data", color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp)
+            Text(t.remainingData, color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp)
             Spacer(Modifier.height(6.dp))
             Text(
-                remainingMb?.let { formatMb(it) } ?: "Not set yet",
+                remainingMb?.let { formatMb(it) } ?: t.notSetYet,
                 color = Color.White,
                 fontSize = 30.sp,
                 fontWeight = FontWeight.Bold
             )
+            if (expiryMillis > 0) {
+                val date = SimpleDateFormat("dd MMM yyyy", Locale.ENGLISH)
+                    .format(Date(expiryMillis))
+                Text(
+                    "${t.expiry}: $date",
+                    color = Color.White.copy(alpha = 0.85f),
+                    fontSize = 13.sp
+                )
+            }
             Spacer(Modifier.height(12.dp))
             val progress = if (remainingMb != null && enteredMb != null && enteredMb > 0) {
                 (remainingMb / enteredMb).toFloat().coerceIn(0f, 1f)
             } else 0f
             LinearProgressIndicator(
                 progress = { progress },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(8.dp)
+                modifier = Modifier.fillMaxWidth().height(8.dp)
                     .clip(RoundedCornerShape(4.dp)),
                 color = Color.White,
                 trackColor = Color.White.copy(alpha = 0.3f)
             )
             Spacer(Modifier.height(14.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button(
-                    onClick = onDialUssd,
+                    onClick = onDialBalance,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Color.White,
                         contentColor = operator.brandColor
                     ),
                     shape = RoundedCornerShape(10.dp)
                 ) {
-                    Text("Check ${operator.ussdBalanceCode}", fontWeight = FontWeight.Bold)
+                    Text("${t.check} ${operator.ussdBalanceCode}", fontWeight = FontWeight.Bold)
+                }
+                OutlinedButton(
+                    onClick = onDialOffers,
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                ) {
+                    Text(t.offers)
                 }
                 OutlinedButton(
                     onClick = onSetBalance,
                     shape = RoundedCornerShape(10.dp),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
                 ) {
-                    Text("Set Balance")
+                    Text(t.setBalance)
                 }
             }
         }
@@ -420,11 +600,7 @@ fun UsageCard(title: String, value: String, modifier: Modifier = Modifier) {
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                title,
-                fontSize = 13.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Text(title, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(6.dp))
             Text(value, fontSize = 22.sp, fontWeight = FontWeight.Bold)
         }
@@ -432,27 +608,212 @@ fun UsageCard(title: String, value: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun SpeedCard(downSpeed: Long, upSpeed: Long) {
+fun SpeedCard(
+    t: Texts,
+    downSpeed: Long,
+    upSpeed: Long,
+    testing: Boolean,
+    result: String?,
+    onSpeedTest: () -> Unit
+) {
     Card(
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(Icons.Filled.ArrowDownward, contentDescription = null)
-                Text("Download", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(formatSpeed(downSpeed), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(Icons.Filled.ArrowDownward, contentDescription = null)
+                    Text(t.download, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(formatSpeed(downSpeed), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(Icons.Filled.ArrowUpward, contentDescription = null)
+                    Text(t.upload, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(formatSpeed(upSpeed), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                }
             }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(Icons.Filled.ArrowUpward, contentDescription = null)
-                Text("Upload", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(formatSpeed(upSpeed), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    result ?: "",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Button(onClick = onSpeedTest, shape = RoundedCornerShape(10.dp)) {
+                    Text(if (testing) t.testing else t.speedTest)
+                }
             }
+        }
+    }
+}
+
+@Composable
+fun UsageHistoryCard(t: Texts, usageAccess: Boolean, onGrant: () -> Unit) {
+    val context = LocalContext.current
+    Card(
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(t.usageHistory, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+            Spacer(Modifier.height(12.dp))
+            if (!usageAccess) {
+                Text(
+                    t.grantUsage,
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(10.dp))
+                Button(onClick = onGrant, shape = RoundedCornerShape(10.dp)) {
+                    Text(t.grant)
+                }
+            } else {
+                val today = remember { Stats.todayMobile(context) }
+                val week = remember { Stats.weekMobile(context) }
+                val month = remember { Stats.monthMobile(context) }
+                val wifi = remember { Stats.todayWifi(context) }
+                val days = remember { Stats.last7DaysMobile(context) }
+                val topApps = remember { Stats.topAppsToday(context) }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    StatItem(t.today, formatBytes(today))
+                    StatItem(t.thisWeek, formatBytes(week))
+                    StatItem(t.thisMonth, formatBytes(month))
+                    StatItem(t.wifiToday, formatBytes(wifi))
+                }
+                Spacer(Modifier.height(16.dp))
+                Text(
+                    t.last7Days,
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(8.dp))
+                UsageBarChart(days = days, barColor = MaterialTheme.colorScheme.primary)
+                if (topApps.isNotEmpty()) {
+                    Spacer(Modifier.height(16.dp))
+                    Text(
+                        t.topApps,
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    topApps.forEach { app ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(app.label, fontSize = 14.sp)
+                            Text(formatBytes(app.bytes), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun StatItem(label: String, value: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+fun UsageBarChart(days: List<Long>, barColor: Color) {
+    val max = (days.maxOrNull() ?: 1L).coerceAtLeast(1L)
+    Canvas(
+        modifier = Modifier.fillMaxWidth().height(90.dp)
+    ) {
+        val barWidth = size.width / (days.size * 2f)
+        days.forEachIndexed { index, value ->
+            val barHeight = (value.toFloat() / max) * size.height
+            val x = index * barWidth * 2 + barWidth / 2
+            drawRect(
+                color = barColor,
+                topLeft = Offset(x, size.height - barHeight),
+                size = Size(barWidth, barHeight)
+            )
+        }
+    }
+}
+
+/** 2-second loading page: the app icon bars grow one by one, name fades in. */
+@Composable
+fun SplashScreen() {
+    var started by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { started = true }
+
+    val barHeights = listOf(0.35f, 0.55f, 0.75f, 1.0f)
+    val barColors = listOf(Color.White, Color.White, Color.White, Color(0xFFFFD21F))
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFF0B3D2E)),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(
+                modifier = Modifier.height(110.dp),
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                barHeights.forEachIndexed { index, target ->
+                    val fraction by animateFloatAsState(
+                        targetValue = if (started) target else 0f,
+                        animationSpec = tween(
+                            durationMillis = 500,
+                            delayMillis = index * 250
+                        ),
+                        label = "bar$index"
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(width = 26.dp, height = (110 * fraction).dp)
+                            .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
+                            .background(barColors[index])
+                    )
+                }
+            }
+            Spacer(Modifier.height(24.dp))
+            val nameAlpha by animateFloatAsState(
+                targetValue = if (started) 1f else 0f,
+                animationSpec = tween(durationMillis = 800, delayMillis = 700),
+                label = "nameAlpha"
+            )
+            Text(
+                "NetBalance",
+                color = Color.White.copy(alpha = nameAlpha),
+                fontSize = 34.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(Modifier.height(28.dp))
+            val progress by animateFloatAsState(
+                targetValue = if (started) 1f else 0f,
+                animationSpec = tween(durationMillis = 1900),
+                label = "progress"
+            )
+            LinearProgressIndicator(
+                progress = { progress },
+                modifier = Modifier
+                    .size(width = 180.dp, height = 5.dp)
+                    .clip(RoundedCornerShape(3.dp)),
+                color = Color(0xFFFFD21F),
+                trackColor = Color.White.copy(alpha = 0.25f)
+            )
         }
     }
 }
