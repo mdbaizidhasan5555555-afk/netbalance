@@ -10,12 +10,13 @@ import androidx.compose.ui.graphics.Color
  */
 enum class Operator(
     val displayName: String,
+    val shortName: String,
     val ussdBalanceCode: String,
     val brandColor: Color
 ) {
-    GRAMEENPHONE("Grameenphone", "*121*1*4#", Color(0xFF0072BC)),
-    ROBI("Robi", "*8444*88#", Color(0xFFE30613)),
-    AIRTEL("Airtel", "*778*39#", Color(0xFFED1C24)),
-    BANGLALINK("Banglalink", "*5000*500#", Color(0xFFF26522)),
-    TELETALK("Teletalk", "*152#", Color(0xFF006A4E))
+    GRAMEENPHONE("Grameenphone", "GP", "*121*1*4#", Color(0xFF0072BC)),
+    ROBI("Robi", "robi", "*8444*88#", Color(0xFFE30613)),
+    AIRTEL("Airtel", "airtel", "*778*39#", Color(0xFFED1C24)),
+    BANGLALINK("Banglalink", "banglalink", "*5000*500#", Color(0xFFF26522)),
+    TELETALK("Teletalk", "teletalk", "*152#", Color(0xFF006A4E))
 }
