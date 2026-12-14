@@ -77,6 +77,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -302,6 +303,28 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
                         text = { Text(t.offers) },
                         onClick = {
                             dial(operator.ussdOfferCode)
+                            menuOpen = false
+                        }
+                    )
+                    var autoStart by remember { mutableStateOf(Settings.autoStart(context)) }
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                (if (bangla) "অটো মনিটর: " else "Auto monitor: ") +
+                                    if (autoStart) {
+                                        if (bangla) "চালু" else "On"
+                                    } else {
+                                        if (bangla) "বন্ধ" else "Off"
+                                    }
+                            )
+                        },
+                        onClick = {
+                            autoStart = !autoStart
+                            Settings.setAutoStart(context, autoStart)
+                            if (autoStart) {
+                                MonitorService.start(context)
+                                monitoring = true
+                            }
                             menuOpen = false
                         }
                     )
@@ -826,9 +849,32 @@ fun UsageHistoryCard(t: Texts, usageAccess: Boolean, onGrant: () -> Unit) {
                     topApps.forEach { app ->
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(app.label, fontSize = 14.sp)
+                            val iconBitmap = remember(app.packageName) {
+                                try {
+                                    val drawable = context.packageManager
+                                        .getApplicationIcon(app.packageName ?: "")
+                                    val bitmap = android.graphics.Bitmap.createBitmap(
+                                        96, 96, android.graphics.Bitmap.Config.ARGB_8888
+                                    )
+                                    val canvas = android.graphics.Canvas(bitmap)
+                                    drawable.setBounds(0, 0, 96, 96)
+                                    drawable.draw(canvas)
+                                    bitmap
+                                } catch (e: Exception) {
+                                    null
+                                }
+                            }
+                            if (iconBitmap != null) {
+                                Image(
+                                    bitmap = iconBitmap.asImageBitmap(),
+                                    contentDescription = app.label,
+                                    modifier = Modifier.size(32.dp)
+                                )
+                                Spacer(Modifier.size(10.dp))
+                            }
+                            Text(app.label, fontSize = 14.sp, modifier = Modifier.weight(1f))
                             Text(formatBytes(app.bytes), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
