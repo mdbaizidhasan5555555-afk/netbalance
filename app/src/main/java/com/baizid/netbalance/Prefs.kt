@@ -53,6 +53,7 @@ object Prefs {
             .putLong("balance_baseline_bytes", mobileBytes())
             .putLong("balance_set_at", System.currentTimeMillis())
             .apply()
+        Settings.resetWarnings(context)
     }
 
     fun hasBalance(context: Context): Boolean =
@@ -87,4 +88,48 @@ fun formatSpeed(bytesPerSec: Long): String = when {
     bytesPerSec >= 1024 * 1024 -> String.format("%.1f MB/s", bytesPerSec / (1024.0 * 1024.0))
     bytesPerSec >= 1024 -> String.format("%.0f KB/s", bytesPerSec / 1024.0)
     else -> "$bytesPerSec B/s"
+}
+
+/** Extra settings: language, pack expiry, warning thresholds already sent. */
+object Settings {
+    private fun prefs(context: Context) =
+        context.getSharedPreferences("data_monitor", Context.MODE_PRIVATE)
+
+    fun isBangla(context: Context): Boolean =
+        prefs(context).getBoolean("bangla", true)
+
+    fun setBangla(context: Context, bangla: Boolean) {
+        prefs(context).edit().putBoolean("bangla", bangla).apply()
+    }
+
+    /** Pack expiry time in millis, 0 = not set. */
+    fun expiryMillis(context: Context): Long =
+        prefs(context).getLong("expiry_millis", 0)
+
+    fun setExpiryMillis(context: Context, millis: Long) {
+        prefs(context).edit().putLong("expiry_millis", millis).apply()
+    }
+
+    fun warningSent(context: Context, threshold: Int): Boolean =
+        prefs(context).getBoolean("warn_$threshold", false)
+
+    fun markWarningSent(context: Context, threshold: Int) {
+        prefs(context).edit().putBoolean("warn_$threshold", true).apply()
+    }
+
+    fun resetWarnings(context: Context) {
+        prefs(context).edit()
+            .putBoolean("warn_50", false)
+            .putBoolean("warn_75", false)
+            .putBoolean("warn_90", false)
+            .putBoolean("expiry_warned", false)
+            .apply()
+    }
+
+    fun expiryWarned(context: Context): Boolean =
+        prefs(context).getBoolean("expiry_warned", false)
+
+    fun markExpiryWarned(context: Context) {
+        prefs(context).edit().putBoolean("expiry_warned", true).apply()
+    }
 }
