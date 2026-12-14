@@ -36,7 +36,10 @@ import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.SimCard
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -48,6 +51,9 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -117,6 +123,9 @@ class Texts(private val bn: Boolean) {
     val startFloating get() = if (bn) "Floating স্পিড চালু করো" else "Start Floating Speed"
     val stopFloating get() = if (bn) "Floating স্পিড বন্ধ করো" else "Stop Floating Speed"
     val expiry get() = if (bn) "মেয়াদ" else "Expires"
+    val home get() = if (bn) "হোম" else "Home"
+    val history get() = if (bn) "হিসাব" else "History"
+    val speed get() = if (bn) "স্পিড" else "Speed"
     val note get() = if (bn)
         "নোটিফিকেশনে অবশিষ্ট MB, ডাটা অন করার পরের খরচ আর লাইভ স্পিড দেখাবে।"
     else
@@ -174,6 +183,7 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
     var speedTestResult by remember { mutableStateOf<String?>(null) }
     var speedTesting by remember { mutableStateOf(false) }
     var usageAccess by remember { mutableStateOf(Stats.hasUsageAccess(context)) }
+    var tab by remember { mutableStateOf(0) }
 
     var remainingMb by remember { mutableStateOf(Prefs.remainingMb(context)) }
     var enteredMb by remember { mutableStateOf(Prefs.enteredBalanceMb(context)) }
@@ -206,9 +216,34 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
         )
     }
 
+    Scaffold(
+        bottomBar = {
+            NavigationBar {
+                NavigationBarItem(
+                    selected = tab == 0,
+                    onClick = { tab = 0 },
+                    icon = { Icon(Icons.Filled.Home, contentDescription = t.home) },
+                    label = { Text(t.home) }
+                )
+                NavigationBarItem(
+                    selected = tab == 1,
+                    onClick = { tab = 1 },
+                    icon = { Icon(Icons.Filled.BarChart, contentDescription = t.history) },
+                    label = { Text(t.history) }
+                )
+                NavigationBarItem(
+                    selected = tab == 2,
+                    onClick = { tab = 2 },
+                    icon = { Icon(Icons.Filled.Speed, contentDescription = t.speed) },
+                    label = { Text(t.speed) }
+                )
+            }
+        }
+    ) { padding ->
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .padding(padding)
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -300,6 +335,7 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
             }
         }
 
+        if (tab == 0) {
         OperatorSelector(t = t, selected = operator, onSelect = {
             operator = it
             Prefs.saveOperator(context, it)
@@ -332,6 +368,9 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
             )
         }
 
+        }
+
+        if (tab == 2) {
         SpeedCard(
             t = t,
             downSpeed = downSpeed,
@@ -350,12 +389,18 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
             }
         )
 
+        }
+
+        if (tab == 1) {
         UsageHistoryCard(t = t, usageAccess = usageAccess, onGrant = {
             context.startActivity(
                 Intent(AndroidSettings.ACTION_USAGE_ACCESS_SETTINGS)
             )
         })
 
+        }
+
+        if (tab == 0) {
         Button(
             onClick = {
                 if (monitoring) {
@@ -377,6 +422,9 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
             )
         }
 
+        }
+
+        if (tab == 2) {
         OutlinedButton(
             onClick = {
                 if (floating) {
@@ -400,11 +448,16 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
             Text(if (floating) t.stopFloating else t.startFloating)
         }
 
-        Text(
-            t.note,
-            fontSize = 12.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        }
+
+        if (tab == 0) {
+            Text(
+                t.note,
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
     }
 
     if (showBalanceDialog) {
