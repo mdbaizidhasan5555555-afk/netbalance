@@ -18,9 +18,18 @@ class SmsReceiver : BroadcastReceiver() {
             val body = message.messageBody ?: continue
             val sender = message.originatingAddress ?: ""
             if (!BalanceParser.isOperatorSender(sender)) continue
+            // Verify SMS time: ignore anything older than 7 days.
+            val ageMs = System.currentTimeMillis() - message.timestampMillis
+            if (ageMs > 7L * 24 * 60 * 60 * 1000) continue
             val mb = BalanceParser.parseMb(body)
             if (mb != null && mb > 0) {
                 Prefs.saveBalanceMb(context, mb)
+                // Verify and save pack expiry date if the SMS mentions one.
+                BalanceParser.parseExpiryMillis(body)?.let { expiry ->
+                    if (expiry > System.currentTimeMillis()) {
+                        Settings.setExpiryMillis(context, expiry)
+                    }
+                }
                 break
             }
         }
@@ -77,5 +86,22 @@ object BalanceParser {
             if (best != null) return best.first
         }
         return amounts.maxOf { it.first }
+    }
+
+
+    /** Parses an expiry date like 10/01/2027 or 10-01-2027 from SMS text. */
+    fun parseExpiryMillis(text: String): Long? {
+        val datePattern = Regex("""(\d{1,2})[/-](\d{1,2})[/-](\d{4})""")
+        val match = datePattern.find(text) ?: return null
+        return try {
+            val day = match.groupValues[1].toInt()
+            val month = match.groupValues[2].toInt()
+            val year = match.groupValues[3].toInt()
+            val cal = java.util.Calendar.getInstance()
+            cal.set(year, month - 1, day, 23, 59, 59)
+            cal.timeInMillis
+        } catch (e: Exception) {
+            null
+        }
     }
 }
