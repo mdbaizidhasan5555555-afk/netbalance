@@ -131,8 +131,20 @@ class MonitorService : Service() {
 
     /** 50/75/90% usage warnings and pack-expiry reminder, once each. */
     private fun checkWarnings() {
+        val bn = Settings.isBangla(this)
         val entered = Prefs.enteredBalanceMb(this) ?: 0.0
         val remaining = Prefs.remainingMb(this) ?: 0.0
+        if (entered > 0 && remaining in 0.0..500.0 &&
+            !Settings.warningSent(this, 500)
+        ) {
+            Settings.markWarningSent(this, 500)
+            alert(
+                6000,
+                if (bn) "ডাটা শেষ হয়ে আসছে" else "Data running low",
+                if (bn) "মাত্র ${formatMb(remaining)} বাকি আছে"
+                else "Only ${formatMb(remaining)} left"
+            )
+        }
         if (entered > 0) {
             val usedPercent = ((entered - remaining) / entered * 100).toInt()
             for (threshold in listOf(90, 75, 50)) {
@@ -140,8 +152,10 @@ class MonitorService : Service() {
                     Settings.markWarningSent(this, threshold)
                     alert(
                         2000 + threshold,
-                        "Data warning: $threshold% used",
-                        "Remaining ${formatMb(remaining)} of ${formatMb(entered)}"
+                        if (bn) "সতর্কতা: $threshold% ডাটা শেষ"
+                        else "Data warning: $threshold% used",
+                        if (bn) "বাকি ${formatMb(remaining)} / ${formatMb(entered)}"
+                        else "Remaining ${formatMb(remaining)} of ${formatMb(entered)}"
                     )
                     break
                 }
@@ -156,21 +170,11 @@ class MonitorService : Service() {
                 Extras.markLimitWarned(this, todayStart)
                 alert(
                     4000,
-                    "Daily limit reached",
-                    "Today used ${formatMb(todayMb)} of ${formatMb(limitMb)} limit"
+                    if (bn) "লিমিট শেষ" else "Limit reached",
+                    if (bn) "আজ ${formatMb(todayMb)} ব্যবহার হয়েছে, লিমিট ছিল ${formatMb(limitMb)}"
+                    else "Today used ${formatMb(todayMb)} of ${formatMb(limitMb)} limit"
                 )
             }
-        }
-        // Night offer reminder around midnight, once per day.
-        val hour = java.util.Calendar.getInstance()
-            .get(java.util.Calendar.HOUR_OF_DAY)
-        if (hour == 0 && Extras.nightRemindedDay(this) != todayStart) {
-            Extras.markNightReminded(this, todayStart)
-            alert(
-                5000,
-                "Night offers",
-                "Check night data offers with the Offers button in NETLO"
-            )
         }
         val expiry = Settings.expiryMillis(this)
         if (expiry > 0 && !Settings.expiryWarned(this)) {
@@ -179,8 +183,9 @@ class MonitorService : Service() {
                 Settings.markExpiryWarned(this)
                 alert(
                     3000,
-                    "Data pack expires soon",
-                    "Your pack expires within 1 day. Remaining ${formatMb(remaining)}"
+                    if (bn) "প্যাকের মেয়াদ শেষ হয়ে আসছে" else "Data pack expires soon",
+                    if (bn) "১ দিনের মধ্যে মেয়াদ শেষ। বাকি ${formatMb(remaining)}"
+                    else "Your pack expires within 1 day. Remaining ${formatMb(remaining)}"
                 )
             }
         }
@@ -192,7 +197,7 @@ class MonitorService : Service() {
             Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE
         )
-        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
+        val notification = NotificationCompat.Builder(this, ALERT_CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_warning)
             .setContentTitle(title)
             .setContentText(text)
@@ -210,10 +215,13 @@ class MonitorService : Service() {
         val sessionMinutes = ((System.currentTimeMillis() - sessionStartTime) / 60000)
             .coerceAtLeast(0)
 
+        val bn = Settings.isBangla(this)
         val title = if (remaining != null) {
-            "Remaining: ${formatMb(remaining)}  •  Session: ${formatBytes(sessionBytes)}"
+            if (bn) "বাকি: ${formatMb(remaining)}  •  সেশন: ${formatBytes(sessionBytes)}"
+            else "Remaining: ${formatMb(remaining)}  •  Session: ${formatBytes(sessionBytes)}"
         } else {
-            "Session: ${formatBytes(sessionBytes)}  •  Balance not set"
+            if (bn) "সেশন: ${formatBytes(sessionBytes)}  •  ব্যালেন্স বসানো হয়নি"
+            else "Session: ${formatBytes(sessionBytes)}  •  Balance not set"
         }
         val text = "↓ ${formatSpeed(downSpeed)}   ↑ ${formatSpeed(upSpeed)}" +
             "   •   ${operator.displayName}   •   ${sessionMinutes} min"
@@ -284,6 +292,31 @@ class MonitorService : Service() {
             }
             getSystemService(NotificationManager::class.java)
                 .createNotificationChannel(channel)
+            val alertChannel = NotificationChannel(
+                ALERT_CHANNEL_ID,
+                "Data Alerts",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Limit and low data alerts with sound"
+                val sound = android.media.RingtoneManager.getDefaultUri(
+                    android.media.RingtoneManager.TYPE_ALARM
+                ) ?: android.media.RingtoneManager.getDefaultUri(
+                    android.media.RingtoneManager.TYPE_NOTIFICATION
+                )
+                setSound(
+                    sound,
+                    android.media.AudioAttributes.Builder()
+                        .setUsage(android.media.AudioAttributes.USAGE_ALARM)
+                        .setContentType(
+                            android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION
+                        )
+                        .build()
+                )
+                enableVibration(true)
+                vibrationPattern = longArrayOf(0, 500, 200, 500, 200, 500)
+            }
+            getSystemService(NotificationManager::class.java)
+                .createNotificationChannel(alertChannel)
         }
     }
 
@@ -298,6 +331,7 @@ class MonitorService : Service() {
 
     companion object {
         private const val CHANNEL_ID = "data_monitor"
+        const val ALERT_CHANNEL_ID = "netlo_alerts"
         private const val NOTIFICATION_ID = 1001
         const val ACTION_PAUSE = "com.baizid.netbalance.PAUSE"
         const val ACTION_RESUME = "com.baizid.netbalance.RESUME"
