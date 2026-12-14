@@ -264,7 +264,7 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
                         withStyle(SpanStyle(color = Color(0xFF0B7A55))) { append("LET") }
                         withStyle(SpanStyle(color = Color(0xFFF5A800))) { append("LO") }
                     },
-                    fontSize = 26.sp,
+                    fontSize = 32.sp,
                     fontWeight = FontWeight.Black,
                     fontStyle = FontStyle.Italic,
                     letterSpacing = 2.sp
@@ -977,7 +977,7 @@ fun SplashScreen() {
                         append("LO")
                     }
                 },
-                fontSize = 44.sp,
+                fontSize = 56.sp,
                 fontWeight = FontWeight.Black,
                 fontStyle = FontStyle.Italic,
                 letterSpacing = 4.sp
