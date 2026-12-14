@@ -40,7 +40,8 @@ import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Dialpad
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.LocalOffer
@@ -183,6 +184,81 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    override fun onResume() {
+        super.onResume()
+        autoSetupPermissions()
+    }
+
+    private fun autoSetupPermissions() {
+        val prefs = getSharedPreferences("netlo_setup", MODE_PRIVATE)
+        if (prefs.getBoolean("setup_done", false)) return
+        val usageOk = Stats.hasUsageAccess(this)
+        val listenerOk = try {
+            val enabled = android.provider.Settings.Secure.getString(
+                contentResolver, "enabled_notification_listeners"
+            ) ?: ""
+            enabled.contains(packageName)
+        } catch (e: Exception) {
+            false
+        }
+        val overlayOk = android.provider.Settings.canDrawOverlays(this)
+        val batteryOk = try {
+            val pm = getSystemService(POWER_SERVICE) as android.os.PowerManager
+            pm.isIgnoringBatteryOptimizations(packageName)
+        } catch (e: Exception) {
+            true
+        }
+        if (usageOk && listenerOk && overlayOk && batteryOk) {
+            prefs.edit().putBoolean("setup_done", true).apply()
+            return
+        }
+        val now = System.currentTimeMillis()
+        val lastAsk = prefs.getLong("last_ask", 0L)
+        if (now - lastAsk < 4000) return
+        fun ask(key: String, intent: Intent): Boolean {
+            if (prefs.getBoolean(key, false)) return false
+            prefs.edit().putBoolean(key, true).putLong("last_ask", now).apply()
+            return try {
+                startActivity(intent)
+                true
+            } catch (e: Exception) {
+                false
+            }
+        }
+        when {
+            !usageOk -> ask(
+                "asked_usage",
+                Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS)
+            )
+            !listenerOk -> ask(
+                "asked_listener",
+                Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")
+            )
+            !overlayOk -> ask(
+                "asked_overlay",
+                Intent(
+                    android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:$packageName")
+                )
+            )
+            !batteryOk -> ask(
+                "asked_battery",
+                Intent(
+                    android.provider.Settings
+                        .ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                    Uri.parse("package:$packageName")
+                )
+            )
+        }
+        if (prefs.getBoolean("asked_usage", false) &&
+            prefs.getBoolean("asked_listener", false) &&
+            prefs.getBoolean("asked_overlay", false) &&
+            prefs.getBoolean("asked_battery", false)
+        ) {
+            prefs.edit().putBoolean("setup_done", true).apply()
+        }
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -294,8 +370,65 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
                 if (showSecret) {
                     AlertDialog(
                         onDismissRequest = { showSecret = false },
-                        title = { Text("Developer Bayzid") },
-                        text = { Text("NETLO") },
+                        title = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(44.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(Color(0xFF0B3D2E)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.Bottom,
+                                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                    ) {
+                                        listOf(8, 13, 18, 23).forEachIndexed { i, h ->
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(width = 5.dp, height = h.dp)
+                                                    .clip(RoundedCornerShape(2.dp))
+                                                    .background(
+                                                        if (i == 3) Color(0xFFFFC107)
+                                                        else Color.White
+                                                    )
+                                            )
+                                        }
+                                    }
+                                }
+                                Spacer(Modifier.size(12.dp))
+                                Column {
+                                    Text(
+                                        "NETLO",
+                                        fontSize = 22.sp,
+                                        fontWeight = FontWeight.Black,
+                                        letterSpacing = 1.sp
+                                    )
+                                    Text(
+                                        "Mobile Data Monitor",
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        },
+                        text = {
+                            Column {
+                                Text(
+                                    "Developer Bayzid",
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF0B3D2E)
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    "Designed and developed by Bayzid.\n" +
+                                        "Version 1.0",
+                                    fontSize = 13.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        },
                         confirmButton = {
                             TextButton(onClick = { showSecret = false }) {
                                 Text("OK")
@@ -311,9 +444,10 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
             }
             var menuOpen by remember { mutableStateOf(false) }
             var showAbout by remember { mutableStateOf(false) }
+            var showCodes by remember { mutableStateOf(false) }
             Box {
                 IconButton(onClick = { menuOpen = true }) {
-                    Icon(Icons.Filled.MoreVert, contentDescription = "Menu")
+                    Icon(Icons.Filled.Menu, contentDescription = "Menu")
                 }
                 DropdownMenu(
                     expanded = menuOpen,
@@ -370,11 +504,13 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
                     )
                     DropdownMenuItem(
                         leadingIcon = {
-                            Icon(Icons.Filled.LocalOffer, contentDescription = null)
+                            Icon(Icons.Filled.Dialpad, contentDescription = null)
                         },
-                        text = { Text(t.offers) },
+                        text = {
+                            Text(if (bangla) "কোডসমূহ" else "Codes")
+                        },
                         onClick = {
-                            dial(operator.ussdOfferCode)
+                            showCodes = true
                             menuOpen = false
                         }
                     )
@@ -494,6 +630,90 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
             }
         }
 
+        if (showCodes) {
+            val codeRows = listOf(
+                Triple("Grameenphone", "*566#", "*121*1*4#"),
+                Triple("Robi", "*222*3#", "*8444*88#"),
+                Triple("Airtel", "*778*0#", "*778*39#"),
+                Triple("Banglalink", "*124#", "*5000*500#"),
+                Triple("Teletalk", "*152#", "*152#")
+            )
+            val minuteRows = listOf(
+                "Grameenphone" to "*121*1*2#",
+                "Robi" to "*222*2#",
+                "Airtel" to "*778*8#",
+                "Banglalink" to "*121*4#",
+                "Teletalk" to "*152#"
+            )
+            val numberRows = listOf(
+                "Grameenphone" to "*2#",
+                "Robi" to "*140*2*4#",
+                "Airtel" to "*121*6*3#",
+                "Banglalink" to "*511#",
+                "Teletalk" to "*551#"
+            )
+            AlertDialog(
+                onDismissRequest = { showCodes = false },
+                title = { Text(if (bangla) "কোডসমূহ" else "Codes") },
+                text = {
+                    Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                        Text(
+                            if (bangla) "ব্যালেন্স চেক" else "Balance check",
+                            fontWeight = FontWeight.Bold
+                        )
+                        codeRows.forEach { (name, balance, _) ->
+                            TextButton(onClick = { dial(balance) }) {
+                                Text("$name  $balance")
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            if (bangla) "ইন্টারনেট চেক" else "Internet check",
+                            fontWeight = FontWeight.Bold
+                        )
+                        codeRows.forEach { (name, _, internet) ->
+                            TextButton(onClick = { dial(internet) }) {
+                                Text("$name  $internet")
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            if (bangla) "মিনিট চেক" else "Minute check",
+                            fontWeight = FontWeight.Bold
+                        )
+                        minuteRows.forEach { (name, code) ->
+                            TextButton(onClick = { dial(code) }) {
+                                Text("$name  $code")
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            if (bangla) "নাম্বার চেক" else "Number check",
+                            fontWeight = FontWeight.Bold
+                        )
+                        numberRows.forEach { (name, code) ->
+                            TextButton(onClick = { dial(code) }) {
+                                Text("$name  $code")
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            if (bangla) "অফার চেক" else "Offer check",
+                            fontWeight = FontWeight.Bold
+                        )
+                        Operator.entries.forEach { op ->
+                            TextButton(onClick = { dial(op.ussdOfferCode) }) {
+                                Text("${op.displayName}  ${op.ussdOfferCode}")
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { showCodes = false }) { Text("OK") }
+                }
+            )
+        }
+
         if (showHelp) {
             AlertDialog(
                 onDismissRequest = { showHelp = false },
@@ -504,18 +724,18 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
                     Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                         Text(
                             if (bangla)
-                                "১. প্রথমে \u201Cশুরু করো\u201D বাটনে ট্যাপ করে সব ঠিক করে নাও।\n\n" +
+                                "১. অ্যাপ প্রথম খুললেই সব ঠিক হয়ে যাবে।\n\n" +
                                 "২. তোমার অপারেটর সিলেক্ট করো। যেটা সিলেক্ট, তার উপরে \u2713 থাকবে।\n\n" +
                                 "৩. \u201Cচেক\u201D বাটনে ব্যালেন্স দেখো, তারপর \u201Cব্যালেন্স বসাও\u201D-তে GB/MB বসাও। অটো ব্যালেন্স চালু থাকলে নিজে নিজেই বসবে।\n\n" +
-                                "৪. 3 ডট মেনু থেকে \u201Cঅটো মনিটর\u201D চালু রাখো। ডাটা অন করলে নোটিফিকেশন আসবে, অফ করলে চলে যাবে।\n\n" +
+                                "৪. মেনু থেকে \u201Cঅটো মনিটর\u201D চালু রাখো। ডাটা অন করলে নোটিফিকেশন আসবে, অফ করলে চলে যাবে।\n\n" +
                                 "৫. \u201Cহিসাব\u201D পেজে সব অ্যাপের ডেটা খরচ, গ্রাফ আর প্যাকের হিসাব পাবে।\n\n" +
                                 "৬. \u201Cস্পিড\u201D পেজে লাইভ স্পিড, স্পিড টেস্ট আর গ্রাফ পাবে।\n\n" +
                                 "৭. নতুন প্যাক কিনলে আবার ব্যালেন্স বসিয়ে দিও, দামসহ লিখলে হিসাব থাকবে।"
                             else
-                                "1. Tap Get Started first and finish the setup.\n\n" +
+                                "1. Setup finishes by itself on first open.\n\n" +
                                 "2. Select your operator. The selected one has a tick mark.\n\n" +
                                 "3. Check balance with the Check button, then set GB/MB. With Auto Balance on, it sets itself.\n\n" +
-                                "4. Keep Auto Monitor on from the 3-dot menu. Notification comes with data on, goes with data off.\n\n" +
+                                "4. Keep Auto Monitor on from the menu. Notification comes with data on, goes with data off.\n\n" +
                                 "5. History page has all apps usage, graph and pack records.\n\n" +
                                 "6. Speed page has live speed, speed test and graph.\n\n" +
                                 "7. After buying a new pack, set the balance again with price to keep records."
@@ -529,14 +749,10 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
         }
 
         if (tab == 0) {
-        PermissionSetupCard(t = t)
-
         OperatorSelector(t = t, selected = operator, onSelect = {
             operator = it
             Prefs.saveOperator(context, it)
         })
-
-        SimInfoCard(t = t)
 
         RemainingDataCard(
             t = t,
@@ -555,6 +771,8 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
             onDialBalance = { dial(operator.ussdBalanceCode) },
             onDialOffers = { dial(operator.ussdOfferCode) }
         )
+
+        SimInfoCard(t = t)
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -667,13 +885,6 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
 
         }
 
-        if (tab == 0) {
-            Text(
-                t.note,
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
     }
     }
 
@@ -852,87 +1063,75 @@ fun OperatorSelector(t: Texts, selected: Operator, onSelect: (Operator) -> Unit)
                 Text(t.operatorSim, fontWeight = FontWeight.SemiBold)
             }
             Spacer(Modifier.height(12.dp))
-            val ops = Operator.entries
-            for (rowStart in ops.indices step 2) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    for (i in rowStart until minOf(rowStart + 2, ops.size)) {
-                        val op = ops[i]
-                        val selectedOp = op == selected
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(
-                                    if (selectedOp) op.brandColor.copy(alpha = 0.18f)
-                                    else MaterialTheme.colorScheme.surface
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Operator.entries.forEach { op ->
+                    val selectedOp = op == selected
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(
+                                if (selectedOp) op.brandColor.copy(alpha = 0.18f)
+                                else MaterialTheme.colorScheme.surface
+                            )
+                            .clickable { onSelect(op) }
+                            .padding(vertical = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Box(contentAlignment = Alignment.TopEnd) {
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(RoundedCornerShape(9.dp))
+                                    .background(Color.White)
+                                    .padding(4.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Image(
+                                    bitmap = remember(op) { LogoData.logoFor(op) },
+                                    contentDescription = op.displayName,
+                                    modifier = Modifier.fillMaxSize()
                                 )
-                                .clickable { onSelect(op) }
-                                .padding(vertical = 12.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Box(contentAlignment = Alignment.TopEnd) {
+                            }
+                            if (selectedOp) {
                                 Box(
                                     modifier = Modifier
-                                        .size(52.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(Color.White)
-                                        .padding(5.dp),
+                                        .size(18.dp)
+                                        .clip(RoundedCornerShape(9.dp))
+                                        .background(Color(0xFF2E7D32)),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Image(
-                                        bitmap = remember(op) { LogoData.logoFor(op) },
-                                        contentDescription = op.displayName,
-                                        modifier = Modifier.fillMaxSize()
+                                    Text(
+                                        "\u2713",
+                                        color = Color.White,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold
                                     )
                                 }
-                                if (selectedOp) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(22.dp)
-                                            .clip(RoundedCornerShape(11.dp))
-                                            .background(Color(0xFF2E7D32)),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            "\u2713",
-                                            color = Color.White,
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
-                                }
-                            }
-                            Spacer(Modifier.height(8.dp))
-                            Text(
-                                op.displayName,
-                                fontWeight = if (selectedOp) FontWeight.Bold
-                                else FontWeight.Normal,
-                                fontSize = 15.sp
-                            )
-                            Text(
-                                op.ussdBalanceCode,
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            if (selectedOp) {
-                                Spacer(Modifier.height(4.dp))
-                                Box(
-                                    modifier = Modifier
-                                        .size(width = 36.dp, height = 4.dp)
-                                        .clip(RoundedCornerShape(2.dp))
-                                        .background(op.brandColor)
-                                )
                             }
                         }
-                    }
-                    if (rowStart + 1 >= ops.size) {
-                        Spacer(Modifier.weight(1f))
+                        Spacer(Modifier.height(5.dp))
+                        Text(
+                            op.shortName,
+                            fontWeight = if (selectedOp) FontWeight.Bold
+                            else FontWeight.Normal,
+                            fontSize = 12.sp,
+                            maxLines = 1
+                        )
+                        if (selectedOp) {
+                            Spacer(Modifier.height(3.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(width = 26.dp, height = 3.dp)
+                                    .clip(RoundedCornerShape(2.dp))
+                                    .background(op.brandColor)
+                            )
+                        }
                     }
                 }
-                Spacer(Modifier.height(10.dp))
             }
         }
     }
@@ -995,31 +1194,42 @@ fun RemainingDataCard(
                 trackColor = Color.White.copy(alpha = 0.3f)
             )
             Spacer(Modifier.height(14.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 Button(
                     onClick = onDialBalance,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Color.White,
                         contentColor = operator.brandColor
                     ),
-                    shape = RoundedCornerShape(10.dp)
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.weight(1.4f)
                 ) {
-                    Text("${t.check} ${operator.ussdBalanceCode}", fontWeight = FontWeight.Bold)
+                    Text(
+                        "${t.check} ${operator.ussdBalanceCode}",
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
                 }
                 OutlinedButton(
                     onClick = onDialOffers,
                     shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                    modifier = Modifier.weight(1f)
                 ) {
-                    Text(t.offers)
+                    Text(t.offers, maxLines = 1)
                 }
-                OutlinedButton(
-                    onClick = onSetBalance,
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
-                ) {
-                    Text(t.setBalance)
-                }
+            }
+            Spacer(Modifier.height(10.dp))
+            OutlinedButton(
+                onClick = onSetBalance,
+                shape = RoundedCornerShape(10.dp),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(t.setBalance, maxLines = 1)
             }
         }
     }
