@@ -144,6 +144,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (ContextCompat.checkSelfPermission(
+                this, Manifest.permission.RECEIVE_SMS
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermission.launch(Manifest.permission.RECEIVE_SMS)
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(
                 this, Manifest.permission.POST_NOTIFICATIONS
@@ -348,6 +354,23 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
                         text = { Text(if (bangla) "দৈনিক লিমিট" else "Daily Limit") },
                         onClick = {
                             showLimitDialog = true
+                            menuOpen = false
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                if (bangla) "SMS থেকে অটো ব্যালেন্স"
+                                else "Auto Balance from SMS"
+                            )
+                        },
+                        onClick = {
+                            val mb = scanSmsForBalance(context)
+                            if (mb != null) {
+                                Prefs.saveBalanceMb(context, mb)
+                                remainingMb = Prefs.remainingMb(context)
+                                enteredMb = Prefs.enteredBalanceMb(context)
+                            }
                             menuOpen = false
                         }
                     )
@@ -1238,5 +1261,28 @@ fun SpeedGraphCard(t: Texts, history: List<Long>) {
                 }
             }
         }
+    }
+}
+
+
+    /** Scans recent SMS inbox messages for an operator balance amount. */
+fun scanSmsForBalance(context: android.content.Context): Double? {
+    return try {
+        val cursor = context.contentResolver.query(
+            android.net.Uri.parse("content://sms/inbox"),
+            arrayOf("body"),
+            null, null, "date DESC LIMIT 50"
+        )
+        var result: Double? = null
+        cursor?.use {
+            val bodyIndex = it.getColumnIndex("body")
+            while (it.moveToNext() && result == null) {
+                val body = it.getString(bodyIndex) ?: continue
+                result = BalanceParser.parseMb(body)
+            }
+        }
+        result
+    } catch (e: Exception) {
+        null
     }
 }
