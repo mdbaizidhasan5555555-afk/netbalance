@@ -102,8 +102,8 @@ class MonitorService : Service() {
 
     /** 50/75/90% usage warnings and pack-expiry reminder, once each. */
     private fun checkWarnings() {
-        val entered = Prefs.enteredBalanceMb(this) ?: return
-        val remaining = Prefs.remainingMb(this) ?: return
+        val entered = Prefs.enteredBalanceMb(this) ?: 0.0
+        val remaining = Prefs.remainingMb(this) ?: 0.0
         if (entered > 0) {
             val usedPercent = ((entered - remaining) / entered * 100).toInt()
             for (threshold in listOf(90, 75, 50)) {
@@ -117,6 +117,31 @@ class MonitorService : Service() {
                     break
                 }
             }
+        }
+        // Daily limit warning, once per day.
+        val limitMb = Extras.dailyLimitMb(this)
+        val todayStart = Stats.startOfToday()
+        if (limitMb > 0 && Extras.limitWarnedDay(this) != todayStart) {
+            val todayMb = Stats.todayMobile(this) / 1024.0 / 1024.0
+            if (todayMb >= limitMb) {
+                Extras.markLimitWarned(this, todayStart)
+                alert(
+                    4000,
+                    "Daily limit reached",
+                    "Today used ${formatMb(todayMb)} of ${formatMb(limitMb)} limit"
+                )
+            }
+        }
+        // Night offer reminder around midnight, once per day.
+        val hour = java.util.Calendar.getInstance()
+            .get(java.util.Calendar.HOUR_OF_DAY)
+        if (hour == 0 && Extras.nightRemindedDay(this) != todayStart) {
+            Extras.markNightReminded(this, todayStart)
+            alert(
+                5000,
+                "Night offers",
+                "Check night data offers with the Offers button in LETLO"
+            )
         }
         val expiry = Settings.expiryMillis(this)
         if (expiry > 0 && !Settings.expiryWarned(this)) {
