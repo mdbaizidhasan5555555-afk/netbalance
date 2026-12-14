@@ -79,7 +79,7 @@ object Stats {
         }
     }
 
-    data class AppUsage(val label: String, val bytes: Long)
+    data class AppUsage(val label: String, val packageName: String?, val bytes: Long)
 
     /** Top apps by mobile data usage today. */
     fun topAppsToday(context: Context, limit: Int = 5): List<AppUsage> {
@@ -99,21 +99,28 @@ object Stats {
             }
             stats.close()
             val pm = context.packageManager
-            byUid.entries
-                .sortedByDescending { it.value }
-                .take(limit)
-                .map { (uid, bytes) ->
-                    val label = try {
-                        val packages = pm.getPackagesForUid(uid)
-                        if (!packages.isNullOrEmpty()) {
-                            val info = pm.getApplicationInfo(packages[0], 0)
-                            pm.getApplicationLabel(info).toString()
-                        } else "System"
-                    } catch (e: Exception) {
-                        "System"
+            val merged = mutableMapOf<String, AppUsage>()
+            for ((uid, bytes) in byUid.entries) {
+                var label = "System"
+                var pkg: String? = null
+                try {
+                    val packages = pm.getPackagesForUid(uid)
+                    if (!packages.isNullOrEmpty()) {
+                        pkg = packages[0]
+                        val info = pm.getApplicationInfo(pkg, 0)
+                        label = pm.getApplicationLabel(info).toString()
                     }
-                    AppUsage(label, bytes)
+                } catch (e: Exception) {
+                    // keep System
                 }
+                val existing = merged[label]
+                merged[label] = AppUsage(
+                    label,
+                    existing?.packageName ?: pkg,
+                    (existing?.bytes ?: 0) + bytes
+                )
+            }
+            merged.values.sortedByDescending { it.bytes }.take(limit)
         } catch (e: Exception) {
             emptyList()
         }
