@@ -1,0 +1,121 @@
+package com.baizid.netbalance
+
+import android.app.AppOpsManager
+import android.app.usage.NetworkStats
+import android.app.usage.NetworkStatsManager
+import android.content.Context
+import android.net.ConnectivityManager
+import android.os.Process
+import java.util.Calendar
+
+/** Usage history from Android NetworkStatsManager (needs Usage Access permission). */
+object Stats {
+
+    fun hasUsageAccess(context: Context): Boolean {
+        val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
+        val mode = appOps.checkOpNoThrow(
+            AppOpsManager.OPSTR_GET_USAGE_STATS,
+            Process.myUid(),
+            context.packageName
+        )
+        return mode == AppOpsManager.MODE_ALLOWED
+    }
+
+    private fun manager(context: Context): NetworkStatsManager =
+        context.getSystemService(Context.NETWORK_STATS_SERVICE) as NetworkStatsManager
+
+    /** Total bytes (download + upload) for a network type in a time range. */
+    fun usageBytes(context: Context, networkType: Int, start: Long, end: Long): Long {
+        return try {
+            val bucket = manager(context).querySummaryForDevice(
+                networkType, null, start, end
+            )
+            bucket.rxBytes + bucket.txBytes
+        } catch (e: Exception) {
+            0
+        }
+    }
+
+    fun startOfToday(): Long {
+        val cal = Calendar.getInstance()
+        cal.set(Calendar.HOUR_OF_DAY, 0)
+        cal.set(Calendar.MINUTE, 0)
+        cal.set(Calendar.SECOND, 0)
+        cal.set(Calendar.MILLISECOND, 0)
+        return cal.timeInMillis
+    }
+
+    fun todayMobile(context: Context): Long =
+        usageBytes(context, ConnectivityManager.TYPE_MOBILE, startOfToday(), System.currentTimeMillis())
+
+    fun todayWifi(context: Context): Long =
+        usageBytes(context, ConnectivityManager.TYPE_WIFI, startOfToday(), System.currentTimeMillis())
+
+    fun weekMobile(context: Context): Long {
+        val start = startOfToday() - 6L * 24 * 60 * 60 * 1000
+        return usageBytes(context, ConnectivityManager.TYPE_MOBILE, start, System.currentTimeMillis())
+    }
+
+    fun monthMobile(context: Context): Long {
+        val cal = Calendar.getInstance()
+        cal.set(Calendar.DAY_OF_MONTH, 1)
+        cal.set(Calendar.HOUR_OF_DAY, 0)
+        cal.set(Calendar.MINUTE, 0)
+        cal.set(Calendar.SECOND, 0)
+        cal.set(Calendar.MILLISECOND, 0)
+        return usageBytes(
+            context, ConnectivityManager.TYPE_MOBILE,
+            cal.timeInMillis, System.currentTimeMillis()
+        )
+    }
+
+    /** Mobile usage for each of the last 7 days, oldest first. */
+    fun last7DaysMobile(context: Context): List<Long> {
+        val today = startOfToday()
+        val dayMs = 24L * 60 * 60 * 1000
+        return (6 downTo 0).map { daysAgo ->
+            val start = today - daysAgo * dayMs
+            usageBytes(context, ConnectivityManager.TYPE_MOBILE, start, start + dayMs)
+        }
+    }
+
+    data class AppUsage(val label: String, val bytes: Long)
+
+    /** Top apps by mobile data usage today. */
+    fun topAppsToday(context: Context, limit: Int = 5): List<AppUsage> {
+        return try {
+            val stats: NetworkStats = manager(context).querySummary(
+                ConnectivityManager.TYPE_MOBILE, null,
+                startOfToday(), System.currentTimeMillis()
+            )
+            val byUid = mutableMapOf<Int, Long>()
+            val bucket = NetworkStats.Bucket()
+            while (stats.hasNextBucket()) {
+                stats.getNextBucket(bucket)
+                val total = bucket.rxBytes + bucket.txBytes
+                if (total > 0) {
+                    byUid[bucket.uid] = (byUid[bucket.uid] ?: 0) + total
+                }
+            }
+            stats.close()
+            val pm = context.packageManager
+            byUid.entries
+                .sortedByDescending { it.value }
+                .take(limit)
+                .map { (uid, bytes) ->
+                    val label = try {
+                        val packages = pm.getPackagesForUid(uid)
+                        if (!packages.isNullOrEmpty()) {
+                            val info = pm.getApplicationInfo(packages[0], 0)
+                            pm.getApplicationLabel(info).toString()
+                        } else "System"
+                    } catch (e: Exception) {
+                        "System"
+                    }
+                    AppUsage(label, bytes)
+                }
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+}
