@@ -418,10 +418,11 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
             remainingMb = remainingMb,
             enteredMb = enteredMb,
             expiryMillis = Settings.expiryMillis(context),
-            daysLeft = remember(remainingMb, usageAccess) {
-                if (usageAccess && remainingMb != null) {
+            daysLeft = run {
+                val rem = remainingMb
+                if (usageAccess && rem != null) {
                     val avgDailyMb = Stats.weekMobile(context) / 7.0 / 1024 / 1024
-                    if (avgDailyMb > 0) remainingMb / avgDailyMb else null
+                    if (avgDailyMb > 0) rem / avgDailyMb else null
                 } else null
             },
             onSetBalance = { showBalanceDialog = true },
