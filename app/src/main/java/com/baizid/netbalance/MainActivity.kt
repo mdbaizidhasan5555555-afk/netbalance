@@ -329,10 +329,18 @@ fun OperatorSelector(selected: Operator, onSelect: (Operator) -> Unit) {
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(14.dp)
-                            .clip(CircleShape)
+                            .clip(RoundedCornerShape(8.dp))
                             .background(op.brandColor)
-                    )
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            op.shortName,
+                            color = Color.White,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                     Spacer(Modifier.size(12.dp))
                     Text(op.displayName, modifier = Modifier.weight(1f))
                     Text(
