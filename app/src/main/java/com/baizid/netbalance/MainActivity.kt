@@ -552,19 +552,20 @@ fun OperatorSelector(t: Texts, selected: Operator, onSelect: (Operator) -> Unit)
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Image(
-                        painter = painterResource(
-                            id = when (op) {
-                                Operator.GRAMEENPHONE -> R.drawable.logo_gp
-                                Operator.ROBI -> R.drawable.logo_robi
-                                Operator.AIRTEL -> R.drawable.logo_airtel
-                                Operator.BANGLALINK -> R.drawable.logo_banglalink
-                                Operator.TELETALK -> R.drawable.logo_teletalk
-                            }
-                        ),
-                        contentDescription = op.displayName,
-                        modifier = Modifier.size(40.dp)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color.White)
+                            .padding(4.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Image(
+                            bitmap = remember(op) { LogoData.logoFor(op) },
+                            contentDescription = op.displayName,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
                     Spacer(Modifier.size(12.dp))
                     Text(op.displayName, modifier = Modifier.weight(1f))
                     Text(
