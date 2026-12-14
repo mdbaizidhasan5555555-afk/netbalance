@@ -140,3 +140,53 @@ object Settings {
         prefs(context).edit().putBoolean("expiry_warned", true).apply()
     }
 }
+
+/** Daily limit, pack purchase history. */
+object Extras {
+    private fun prefs(context: Context) =
+        context.getSharedPreferences("data_monitor", Context.MODE_PRIVATE)
+
+    fun dailyLimitMb(context: Context): Double =
+        prefs(context).getFloat("daily_limit_mb", 0f).toDouble()
+
+    fun setDailyLimitMb(context: Context, mb: Double) {
+        prefs(context).edit().putFloat("daily_limit_mb", mb.toFloat()).apply()
+    }
+
+    fun limitWarnedDay(context: Context): Long =
+        prefs(context).getLong("limit_warned_day", 0)
+
+    fun markLimitWarned(context: Context, day: Long) {
+        prefs(context).edit().putLong("limit_warned_day", day).apply()
+    }
+
+    fun nightRemindedDay(context: Context): Long =
+        prefs(context).getLong("night_reminded_day", 0)
+
+    fun markNightReminded(context: Context, day: Long) {
+        prefs(context).edit().putLong("night_reminded_day", day).apply()
+    }
+
+    data class PackEntry(val time: Long, val mb: Double, val price: Int, val days: Int)
+
+    fun packHistory(context: Context): List<PackEntry> {
+        val raw = prefs(context).getString("pack_history", "") ?: ""
+        if (raw.isBlank()) return emptyList()
+        return raw.split(";").mapNotNull { part ->
+            val f = part.split(",")
+            if (f.size == 4) PackEntry(
+                f[0].toLongOrNull() ?: 0,
+                f[1].toDoubleOrNull() ?: 0.0,
+                f[2].toIntOrNull() ?: 0,
+                f[3].toIntOrNull() ?: 0
+            ) else null
+        }.sortedByDescending { it.time }
+    }
+
+    fun addPackEntry(context: Context, mb: Double, price: Int, days: Int) {
+        val entry = "${System.currentTimeMillis()},$mb,$price,$days"
+        val old = prefs(context).getString("pack_history", "") ?: ""
+        val updated = if (old.isBlank()) entry else "$entry;$old"
+        prefs(context).edit().putString("pack_history", updated).apply()
+    }
+}
