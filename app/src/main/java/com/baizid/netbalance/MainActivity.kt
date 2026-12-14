@@ -169,7 +169,7 @@ class MainActivity : ComponentActivity() {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     var showSplash by remember { mutableStateOf(true) }
                     LaunchedEffect(Unit) {
-                        delay(2000)
+                        delay(3000)
                         showSplash = false
                     }
                     if (showSplash) {
@@ -289,6 +289,7 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
     val sessionBaseline = remember { Prefs.mobileBytes() }
 
     LaunchedEffect(Unit) {
+        MonitorService.start(context)
         var lastRx = Prefs.mobileRx()
         var lastTx = Prefs.mobileTx()
         while (true) {
@@ -304,6 +305,33 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
             enteredMb = Prefs.enteredBalanceMb(context)
             usageAccess = Stats.hasUsageAccess(context)
             speedHistory = (speedHistory + downSpeed).takeLast(30)
+        }
+    }
+
+    fun openOperatorApp(op: Operator) {
+        val pkg = when (op) {
+            Operator.GRAMEENPHONE -> "com.portonics.mygp"
+            Operator.ROBI -> "net.omobio.robisc"
+            Operator.AIRTEL -> "net.omobio.airtelsc"
+            Operator.BANGLALINK -> "com.arena.banglalinkmela.app"
+            Operator.TELETALK -> "teletalk.teletalkcustomerapp"
+        }
+        val launch = context.packageManager.getLaunchIntentForPackage(pkg)
+        if (launch != null) {
+            context.startActivity(launch)
+        } else {
+            try {
+                context.startActivity(
+                    Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$pkg"))
+                )
+            } catch (e: Exception) {
+                context.startActivity(
+                    Intent(
+                        Intent.ACTION_VIEW,
+                        Uri.parse("https://play.google.com/store/apps/details?id=$pkg")
+                    )
+                )
+            }
         }
     }
 
@@ -416,17 +444,11 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
                         text = {
                             Column {
                                 Text(
-                                    "Developer Bayzid",
-                                    fontSize = 18.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    "DEVELOPER BAYZID",
+                                    fontSize = 20.sp,
+                                    fontWeight = FontWeight.Black,
+                                    letterSpacing = 1.sp,
                                     color = Color(0xFF0B3D2E)
-                                )
-                                Spacer(Modifier.height(4.dp))
-                                Text(
-                                    "Designed and developed by Bayzid.\n" +
-                                        "Version 1.0",
-                                    fontSize = 13.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         },
@@ -558,7 +580,7 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
                         leadingIcon = {
                             Icon(Icons.Filled.Timer, contentDescription = null)
                         },
-                        text = { Text(if (bangla) "দৈনিক লিমিট" else "Daily Limit") },
+                        text = { Text(if (bangla) "লিমিট বসাও" else "Set Limit") },
                         onClick = {
                             showLimitDialog = true
                             menuOpen = false
@@ -726,19 +748,25 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
                             if (bangla)
                                 "১. অ্যাপ প্রথম খুললেই সব ঠিক হয়ে যাবে।\n\n" +
                                 "২. তোমার অপারেটর সিলেক্ট করো। যেটা সিলেক্ট, তার উপরে \u2713 থাকবে।\n\n" +
-                                "৩. \u201Cচেক\u201D বাটনে ব্যালেন্স দেখো, তারপর \u201Cব্যালেন্স বসাও\u201D-তে GB/MB বসাও। অটো ব্যালেন্স চালু থাকলে নিজে নিজেই বসবে।\n\n" +
-                                "৪. মেনু থেকে \u201Cঅটো মনিটর\u201D চালু রাখো। ডাটা অন করলে নোটিফিকেশন আসবে, অফ করলে চলে যাবে।\n\n" +
-                                "৫. \u201Cহিসাব\u201D পেজে সব অ্যাপের ডেটা খরচ, গ্রাফ আর প্যাকের হিসাব পাবে।\n\n" +
-                                "৬. \u201Cস্পিড\u201D পেজে লাইভ স্পিড, স্পিড টেস্ট আর গ্রাফ পাবে।\n\n" +
-                                "৭. নতুন প্যাক কিনলে আবার ব্যালেন্স বসিয়ে দিও, দামসহ লিখলে হিসাব থাকবে।"
+                                "৩. \u201Cচেক\u201D বাটনে অপারেটরের অ্যাপ খুলবে, ব্যালেন্স দেখে \u201Cব্যালেন্স বসাও\u201D-তে GB/MB বসাও। অটো ব্যালেন্স চালু থাকলে SMS থেকে নিজে নিজেই বসবে।\n\n" +
+                                "৪. \u201Cঅফার\u201D বাটনেও অপারেটরের অ্যাপ খুলবে।\n\n" +
+                                "৫. ডাটা অন করলে নোটিফিকেশন আসবে, অফ করলে চলে যাবে।\n\n" +
+                                "৬. মেনুতে \u201Cলিমিট বসাও\u201D-তে MB লিখলে, তত শেষ হলেই সাউন্ডসহ নোটিফিকেশন যাবে। ৫০০ MB বাকি থাকলেও সতর্ক করবে।\n\n" +
+                                "৭. মেনুতে \u201Cকোডসমূহ\u201D-তে সব অপারেটরের ব্যালেন্স, ইন্টারনেট, মিনিট, নাম্বার আর অফার চেকের কোড পাবে।\n\n" +
+                                "৮. \u201Cহিসাব\u201D পেজে ফোনের সব অ্যাপের ডেটা খরচ, গ্রাফ আর প্যাকের হিসাব পাবে।\n\n" +
+                                "৯. \u201Cস্পিড\u201D পেজে লাইভ স্পিড, স্পিড টেস্ট আর গ্রাফ পাবে।\n\n" +
+                                "১০. নতুন প্যাক কিনলে আবার ব্যালেন্স বসিয়ে দিও, দামসহ লিখলে হিসাব থাকবে।"
                             else
                                 "1. Setup finishes by itself on first open.\n\n" +
                                 "2. Select your operator. The selected one has a tick mark.\n\n" +
-                                "3. Check balance with the Check button, then set GB/MB. With Auto Balance on, it sets itself.\n\n" +
-                                "4. Keep Auto Monitor on from the menu. Notification comes with data on, goes with data off.\n\n" +
-                                "5. History page has all apps usage, graph and pack records.\n\n" +
-                                "6. Speed page has live speed, speed test and graph.\n\n" +
-                                "7. After buying a new pack, set the balance again with price to keep records."
+                                "3. Check button opens your operator app. See balance there, then set GB/MB. With Auto Balance on, SMS sets it by itself.\n\n" +
+                                "4. Offers button also opens your operator app.\n\n" +
+                                "5. Notification comes with data on, goes with data off.\n\n" +
+                                "6. Set Limit in the menu: write MB, get a sound alert when it is used. Also warns at 500 MB left.\n\n" +
+                                "7. Codes in the menu has balance, internet, minute, number and offer codes for all operators.\n\n" +
+                                "8. History page has all phone apps usage, graph and pack records.\n\n" +
+                                "9. Speed page has live speed, speed test and graph.\n\n" +
+                                "10. After buying a new pack, set the balance again with price to keep records."
                         )
                     }
                 },
@@ -768,8 +796,8 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
                 } else null
             },
             onSetBalance = { showBalanceDialog = true },
-            onDialBalance = { dial(operator.ussdBalanceCode) },
-            onDialOffers = { dial(operator.ussdOfferCode) }
+            onDialBalance = { openOperatorApp(operator) },
+            onDialOffers = { openOperatorApp(operator) }
         )
 
         SimInfoCard(t = t)
@@ -788,6 +816,84 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
                 value = remainingMb?.let { formatMb(it) } ?: t.notSet,
                 modifier = Modifier.weight(1f)
             )
+        }
+
+        Card(
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceVariant
+            ),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text(
+                    if (bangla) "আজকের খরচ" else "Today usage",
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    formatBytes(
+                        remember(usageAccess) {
+                            if (usageAccess) Stats.todayMobile(context) else 0L
+                        }
+                    ),
+                    fontSize = 30.sp,
+                    fontWeight = FontWeight.Black
+                )
+                val topApps = remember(usageAccess) {
+                    if (usageAccess) Stats.topAppsToday(context, 3)
+                    else emptyList()
+                }
+                if (topApps.isNotEmpty()) {
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        if (bangla) "বেশি খরচ করা অ্যাপ" else "Top apps",
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 14.sp
+                    )
+                    topApps.forEach { app ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            val iconBitmap = remember(app.packageName) {
+                                try {
+                                    val drawable = context.packageManager
+                                        .getApplicationIcon(app.packageName ?: "")
+                                    val bitmap = android.graphics.Bitmap.createBitmap(
+                                        96, 96, android.graphics.Bitmap.Config.ARGB_8888
+                                    )
+                                    val canvas = android.graphics.Canvas(bitmap)
+                                    drawable.setBounds(0, 0, 96, 96)
+                                    drawable.draw(canvas)
+                                    bitmap
+                                } catch (e: Exception) {
+                                    null
+                                }
+                            }
+                            if (iconBitmap != null) {
+                                Image(
+                                    bitmap = iconBitmap.asImageBitmap(),
+                                    contentDescription = app.label,
+                                    modifier = Modifier.size(32.dp)
+                                )
+                                Spacer(Modifier.size(10.dp))
+                            }
+                            Text(
+                                app.label,
+                                modifier = Modifier.weight(1f),
+                                maxLines = 1
+                            )
+                            Text(
+                                formatBytes(app.bytes),
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+            }
         }
 
         UsageCard(
@@ -835,30 +941,6 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
         DataSaverTipsCard(t = t)
         }
 
-        if (tab == 0) {
-        Button(
-            onClick = {
-                if (monitoring) {
-                    MonitorService.stop(context)
-                    monitoring = false
-                } else {
-                    MonitorService.start(context)
-                    monitoring = true
-                }
-            },
-            modifier = Modifier.fillMaxWidth().height(54.dp),
-            shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = operator.brandColor)
-        ) {
-            Text(
-                if (monitoring) t.stopMonitor else t.startMonitor,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold
-            )
-        }
-
-        }
-
         if (tab == 2) {
         OutlinedButton(
             onClick = {
@@ -892,7 +974,7 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
         var limitText by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { showLimitDialog = false },
-            title = { Text(if (bangla) "দৈনিক লিমিট (MB)" else "Daily Limit (MB)") },
+            title = { Text(if (bangla) "লিমিট বসাও (MB)" else "Set Limit (MB)") },
             text = {
                 Column {
                     Text(
@@ -1208,7 +1290,7 @@ fun RemainingDataCard(
                     modifier = Modifier.weight(1.4f)
                 ) {
                     Text(
-                        "${t.check} ${operator.ussdBalanceCode}",
+                        t.check,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1
                     )
