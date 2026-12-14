@@ -202,6 +202,7 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
     var tab by remember { mutableStateOf(0) }
     var speedHistory by remember { mutableStateOf<List<Long>>(emptyList()) }
     var showLimitDialog by remember { mutableStateOf(false) }
+    var showHelp by remember { mutableStateOf(false) }
 
     var remainingMb by remember { mutableStateOf(Prefs.remainingMb(context)) }
     var enteredMb by remember { mutableStateOf(Prefs.enteredBalanceMb(context)) }
@@ -310,7 +311,6 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
             }
             var menuOpen by remember { mutableStateOf(false) }
             var showAbout by remember { mutableStateOf(false) }
-            var showHelp by remember { mutableStateOf(false) }
             Box {
                 IconButton(onClick = { menuOpen = true }) {
                     Icon(Icons.Filled.MoreVert, contentDescription = "Menu")
