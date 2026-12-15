@@ -1,6 +1,11 @@
 package com.baizid.netbalance
 
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Intent
 import android.service.notification.NotificationListenerService
+import androidx.core.app.NotificationCompat
 import android.service.notification.StatusBarNotification
 
 /**
@@ -24,11 +29,43 @@ class BalanceNotificationListener : NotificationListenerService() {
         val mb = BalanceParser.parseMb(body) ?: return
         if (mb <= 0) return
         Prefs.saveBalanceMb(this, mb)
+        notifyBalanceSet(mb)
         BalanceParser.parseExpiryMillis(body)?.let { expiry ->
             if (expiry > System.currentTimeMillis()) {
                 Settings.setExpiryMillis(this, expiry)
             }
         }
+    }
+
+    /** Tell the user immediately that auto balance was set. */
+    private fun notifyBalanceSet(mb: Double) {
+        val bn = Settings.isBangla(this)
+        val amount = if (mb >= 1024) String.format("%.2f GB", mb / 1024)
+        else String.format("%.0f MB", mb)
+        val nm = getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(
+            NotificationChannel(
+                "netlo_alerts_v2", "NETLO Alerts",
+                NotificationManager.IMPORTANCE_HIGH
+            )
+        )
+        val openIntent = PendingIntent.getActivity(
+            this, 10, Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE
+        )
+        val notification = NotificationCompat.Builder(this, "netlo_alerts_v2")
+            .setSmallIcon(android.R.drawable.stat_sys_download_done)
+            .setContentTitle(if (bn) "অটো ব্যালেন্স বসানো হয়েছে" else "Auto balance set")
+            .setContentText(
+                if (bn) "বাকি ডাটা: $amount"
+                else "Remaining data: $amount"
+            )
+            .setSubText("NETLO")
+            .setColor(0xFF0B3D2E.toInt())
+            .setAutoCancel(true)
+            .setContentIntent(openIntent)
+            .build()
+        nm.notify(2001, notification)
     }
 }
 
