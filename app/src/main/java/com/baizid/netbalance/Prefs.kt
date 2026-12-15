@@ -22,6 +22,12 @@ object Prefs {
         } else rx + tx
     }
 
+    fun totalRx(): Long =
+        TrafficStats.getTotalRxBytes().coerceAtLeast(0)
+
+    fun totalTx(): Long =
+        TrafficStats.getTotalTxBytes().coerceAtLeast(0)
+
     fun mobileRx(): Long {
         val v = TrafficStats.getMobileRxBytes()
         return if (v < 0) TrafficStats.getTotalRxBytes().coerceAtLeast(0) else v
@@ -87,7 +93,7 @@ fun formatBytes(bytes: Long): String = formatMb(bytes / (1024.0 * 1024.0))
 fun formatSpeed(bytesPerSec: Long): String = when {
     bytesPerSec >= 1024 * 1024 -> String.format("%.1f MB/s", bytesPerSec / (1024.0 * 1024.0))
     bytesPerSec >= 1024 -> String.format("%.0f KB/s", bytesPerSec / 1024.0)
-    else -> "$bytesPerSec B/s"
+    else -> "0 KB/s"
 }
 
 /** Extra settings: language, pack expiry, warning thresholds already sent. */
