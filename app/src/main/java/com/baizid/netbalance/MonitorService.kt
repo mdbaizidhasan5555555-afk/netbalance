@@ -57,14 +57,15 @@ class MonitorService : Service() {
         }
 
         override fun onLost(network: Network) {
-            // Mobile data turned off: hide notification automatically.
+            // Keep the service in foreground so Android does not kill it;
+            // show a small "data off" notification instead of removing it.
             dataOn = false
-            stopForeground(STOP_FOREGROUND_REMOVE)
+            val nm = getSystemService(NotificationManager::class.java)
+            nm.notify(NOTIFICATION_ID, buildNotification(0, 0))
         }
 
         override fun onUnavailable() {
             dataOn = false
-            stopForeground(STOP_FOREGROUND_REMOVE)
         }
     }
 
@@ -101,12 +102,8 @@ class MonitorService : Service() {
                 .edit().putLong("widget_session_baseline", sessionBaseline).apply()
             lastRx = Prefs.mobileRx()
             lastTx = Prefs.mobileTx()
-            startForeground(NOTIFICATION_ID, buildNotification(0, 0))
             dataOn = isCellularDataOn()
-            if (!dataOn) {
-                // Data is off: hide notification until data turns on.
-                stopForeground(STOP_FOREGROUND_REMOVE)
-            }
+            startForeground(NOTIFICATION_ID, buildNotification(0, 0))
             job = scope.launch {
                 while (true) {
                     delay(1000)
@@ -216,7 +213,9 @@ class MonitorService : Service() {
             .coerceAtLeast(0)
 
         val bn = Settings.isBangla(this)
-        val title = if (remaining != null) {
+        val title = if (!dataOn) {
+            if (bn) "NETLO • ডাটা বন্ধ" else "NETLO • Data off"
+        } else if (remaining != null) {
             if (bn) "বাকি: ${formatMb(remaining)}  •  সেশন: ${formatBytes(sessionBytes)}"
             else "Remaining: ${formatMb(remaining)}  •  Session: ${formatBytes(sessionBytes)}"
         } else {
