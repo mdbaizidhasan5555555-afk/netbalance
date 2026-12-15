@@ -296,7 +296,7 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
         var lastRx = Prefs.mobileRx()
         var lastTx = Prefs.mobileTx()
         while (true) {
-            delay(1000)
+            delay(2000)
             val rx = Prefs.mobileRx()
             val tx = Prefs.mobileTx()
             downSpeed = (rx - lastRx).coerceAtLeast(0)
