@@ -293,12 +293,12 @@ fun Dashboard(darkTheme: Boolean, onToggleTheme: () -> Unit) {
 
     LaunchedEffect(Unit) {
         MonitorService.start(context)
-        var lastRx = Prefs.mobileRx()
-        var lastTx = Prefs.mobileTx()
+        var lastRx = Prefs.totalRx()
+        var lastTx = Prefs.totalTx()
         while (true) {
             delay(2000)
-            val rx = Prefs.mobileRx()
-            val tx = Prefs.mobileTx()
+            val rx = Prefs.totalRx()
+            val tx = Prefs.totalTx()
             downSpeed = (rx - lastRx).coerceAtLeast(0)
             upSpeed = (tx - lastTx).coerceAtLeast(0)
             lastRx = rx
@@ -1487,7 +1487,23 @@ fun UsageHistoryCard(t: Texts, usageAccess: Boolean, onGrant: () -> Unit) {
                                 )
                                 Spacer(Modifier.size(10.dp))
                             }
-                            Text(app.label, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(app.label, fontSize = 14.sp)
+                                if (app.timeMs > 0) {
+                                    val mins = app.timeMs / 60000
+                                    val timeText = when {
+                                        mins >= 60 -> "${mins / 60} ঘণ্টা ${mins % 60} মিনিট"
+                                        mins >= 1 -> "$mins মিনিট"
+                                        else -> "১ মিনিটের কম"
+                                    }
+                                    Text(
+                                        if (t.home == "হোম") "ব্যবহার: $timeText"
+                                        else "Used: $timeText",
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
                             Text(formatBytes(app.bytes), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
