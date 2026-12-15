@@ -79,7 +79,7 @@ object Stats {
         }
     }
 
-    data class AppUsage(val label: String, val packageName: String?, val bytes: Long)
+    data class AppUsage(val label: String, val packageName: String?, val bytes: Long, val timeMs: Long = 0L)
 
     /** Top apps by mobile data usage today. */
     fun topAppsToday(context: Context, limit: Int = 5): List<AppUsage> {
@@ -99,6 +99,25 @@ object Stats {
             }
             stats.close()
             val pm = context.packageManager
+            // Foreground time per package today.
+            val timeByPackage = mutableMapOf<String, Long>()
+            try {
+                val usm = context.getSystemService(
+                    android.app.usage.UsageStatsManager::class.java
+                )
+                val usageStats = usm.queryUsageStats(
+                    android.app.usage.UsageStatsManager.INTERVAL_DAILY,
+                    startOfToday(), System.currentTimeMillis()
+                )
+                for (u in usageStats) {
+                    if (u.totalTimeInForeground > 0) {
+                        timeByPackage[u.packageName] =
+                            (timeByPackage[u.packageName] ?: 0) + u.totalTimeInForeground
+                    }
+                }
+            } catch (e: Exception) {
+                // keep empty
+            }
             val merged = mutableMapOf<String, AppUsage>()
             for ((uid, bytes) in byUid.entries) {
                 var label = "System"
@@ -117,7 +136,8 @@ object Stats {
                 merged[label] = AppUsage(
                     label,
                     existing?.packageName ?: pkg,
-                    (existing?.bytes ?: 0) + bytes
+                    (existing?.bytes ?: 0) + bytes,
+                    (existing?.timeMs ?: 0) + (pkg?.let { timeByPackage[it] } ?: 0L)
                 )
             }
             // Include every installed app, even with 0 usage today.
@@ -126,7 +146,10 @@ object Stats {
                 for (info in installed) {
                     val label = pm.getApplicationLabel(info).toString()
                     if (!merged.containsKey(label)) {
-                        merged[label] = AppUsage(label, info.packageName, 0L)
+                        merged[label] = AppUsage(
+                            label, info.packageName, 0L,
+                            timeByPackage[info.packageName] ?: 0L
+                        )
                     }
                 }
             } catch (e: Exception) {
