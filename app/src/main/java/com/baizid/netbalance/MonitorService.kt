@@ -129,147 +129,40 @@ class MonitorService : Service() {
     /** 50/75/90% usage warnings and pack-expiry reminder, once each. */
     private fun checkWarnings() {
         val bn = Settings.isBangla(this)
-        val entered = Prefs.enteredBalanceMb(this) ?: 0.0
-        val remaining = Prefs.remainingMb(this) ?: 0.0
-        if (entered > 0 && remaining in 0.0..500.0 &&
-            !Settings.warningSent(this, 500)
-        ) {
-            Settings.markWarningSent(this, 500)
-            alert(
-                6000,
-                if (bn) "ডাটা শেষ হয়ে আসছে" else "Data running low",
-                if (bn) "মাত্র ${formatMb(remaining)} বাকি আছে"
-                else "Only ${formatMb(remaining)} left"
-            )
-        }
-        if (entered > 0) {
-            val usedPercent = ((entered - remaining) / entered * 100).toInt()
-            for (threshold in listOf(90, 75, 50)) {
-                if (usedPercent >= threshold && !Settings.warningSent(this, threshold)) {
-                    Settings.markWarningSent(this, threshold)
-                    alert(
-                        2000 + threshold,
-                        if (bn) "সতর্কতা: $threshold% ডাটা শেষ"
-                        else "Data warning: $threshold% used",
-                        if (bn) "বাকি ${formatMb(remaining)} / ${formatMb(entered)}"
-                        else "Remaining ${formatMb(remaining)} of ${formatMb(entered)}"
-                    )
-                    break
-                }
-            }
-        }
-        // Daily limit warning, once per day.
-        val limitMb = Extras.dailyLimitMb(this)
-        val todayStart = Stats.startOfToday()
-        if (limitMb > 0 && Extras.limitWarnedDay(this) != todayStart) {
-            val todayMb = Stats.todayMobile(this) / 1024.0 / 1024.0
-            if (todayMb >= limitMb) {
-                Extras.markLimitWarned(this, todayStart)
-                alert(
-                    4000,
-                    if (bn) "লিমিট শেষ" else "Limit reached",
-                    if (bn) "আজ ${formatMb(todayMb)} ব্যবহার হয়েছে, লিমিট ছিল ${formatMb(limitMb)}"
-                    else "Today used ${formatMb(todayMb)} of ${formatMb(limitMb)} limit"
-                )
-            }
-        }
-        val expiry = Settings.expiryMillis(this)
-        if (expiry > 0 && !Settings.expiryWarned(this)) {
-            val oneDay = 24L * 60 * 60 * 1000
-            if (expiry - System.currentTimeMillis() in 0..oneDay) {
-                Settings.markExpiryWarned(this)
-                alert(
-                    3000,
-                    if (bn) "প্যাকের মেয়াদ শেষ হয়ে আসছে" else "Data pack expires soon",
-                    if (bn) "১ দিনের মধ্যে মেয়াদ শেষ। বাকি ${formatMb(remaining)}"
-                    else "Your pack expires within 1 day. Remaining ${formatMb(remaining)}"
-                )
-            }
-        }
-    }
-
-    private fun alert(id: Int, title: String, text: String) {
-        val openIntent = PendingIntent.getActivity(
-            this, id,
-            Intent(this, MainActivity::class.java),
-            PendingIntent.FLAG_IMMUTABLE
-        )
-        val notification = NotificationCompat.Builder(this, ALERT_CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.stat_sys_warning)
-            .setContentTitle(title)
-            .setContentText(text)
-            .setContentIntent(openIntent)
-            .setAutoCancel(true)
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .build()
-        getSystemService(NotificationManager::class.java).notify(id, notification)
-    }
-
-    private fun buildNotification(downSpeed: Long, upSpeed: Long): Notification {
-        val operator = Prefs.loadOperator(this)
-        val remaining = Prefs.remainingMb(this)
-        val sessionBytes = (Prefs.mobileBytes() - sessionBaseline).coerceAtLeast(0)
-        val sessionMinutes = ((System.currentTimeMillis() - sessionStartTime) / 60000)
-            .coerceAtLeast(0)
-
-        val bn = Settings.isBangla(this)
-        val title = if (!dataOn) {
-            if (bn) "NETLO • ডাটা বন্ধ" else "NETLO • Data off"
-        } else if (remaining != null) {
-            if (bn) "বাকি: ${formatMb(remaining)}  •  সেশন: ${formatBytes(sessionBytes)}"
-            else "Remaining: ${formatMb(remaining)}  •  Session: ${formatBytes(sessionBytes)}"
-        } else {
-            if (bn) "সেশন: ${formatBytes(sessionBytes)}  •  ব্যালেন্স বসানো হয়নি"
-            else "Session: ${formatBytes(sessionBytes)}  •  Balance not set"
-        }
-        val text = "↓ ${formatSpeed(downSpeed)}   ↑ ${formatSpeed(upSpeed)}" +
-            "   •   ${operator.displayName}   •   ${sessionMinutes} min"
-
-        val openIntent = PendingIntent.getActivity(
-            this, 0,
-            Intent(this, MainActivity::class.java),
-            PendingIntent.FLAG_IMMUTABLE
-        )
-        val pauseResumeIntent = PendingIntent.getService(
-            this, 1,
-            Intent(this, MonitorService::class.java).setAction(
-                if (paused) ACTION_RESUME else ACTION_PAUSE
-            ),
-            PendingIntent.FLAG_IMMUTABLE
-        )
-        val stopIntent = PendingIntent.getService(
-            this, 2,
-            Intent(this, MonitorService::class.java).setAction(ACTION_STOP),
-            PendingIntent.FLAG_IMMUTABLE
-        )
-
         val entered = Prefs.enteredBalanceMb(this)
         val progressPercent = if (entered != null && entered > 0 && remaining != null) {
             ((remaining / entered) * 100).toInt().coerceIn(0, 100)
-        } else null
-        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
+        } else 0
+        val bn2 = Settings.isBangla(this)
+        val views = android.widget.RemoteViews(packageName, R.layout.notification_netlo)
+        views.setTextViewText(R.id.notif_title, title)
+        views.setTextViewText(R.id.notif_text, text)
+        views.setProgressBar(R.id.notif_progress, 100, progressPercent, false)
+        views.setTextViewText(
+            R.id.notif_pause,
+            if (bn2) {
+                if (paused) "চালু করো" else "থামাও"
+            } else {
+                if (paused) "Resume" else "Pause"
+            }
+        )
+        views.setTextViewText(
+            R.id.notif_stop,
+            if (bn2) "বন্ধ করো" else "Stop"
+        )
+        views.setOnClickPendingIntent(R.id.notif_pause, pauseResumeIntent)
+        views.setOnClickPendingIntent(R.id.notif_stop, stopIntent)
+        return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(IconCompat.createWithBitmap(speedIcon(downSpeed)))
             .setContentTitle(title)
             .setContentText(text)
-            .setSubText("NETLO")
-            .setStyle(
-                NotificationCompat.BigTextStyle()
-                    .setBigContentTitle(title)
-                    .bigText(text)
-            )
+            .setStyle(NotificationCompat.DecoratedCustomViewStyle())
+            .setCustomContentView(views)
+            .setCustomBigContentView(views)
             .setColor(0xFF0B3D2E.toInt())
-            .setColorized(false)
-        if (progressPercent != null) {
-            builder.setProgress(100, progressPercent, false)
-        }
-        return builder
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(openIntent)
-            .addAction(
-                0, if (paused) "Resume" else "Pause", pauseResumeIntent
-            )
-            .addAction(0, "Stop", stopIntent)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .build()
     }
